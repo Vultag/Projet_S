@@ -385,6 +385,12 @@ internal static class RapierWorld
         float angular
      );
     [DllImport("rapier_unity")]
+    public static extern void body_set_gravity_scale(
+        IntPtr world,
+        ulong handle,
+        float scale
+    );
+    [DllImport("rapier_unity")]
     public static extern BodyStateFFI body_get_state(
         IntPtr world,
         ulong handle

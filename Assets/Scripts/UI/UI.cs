@@ -14,10 +14,12 @@ public enum PowerUp
     None,
     GraplinHook,
     Propeller,
+    AntiGravityModule,
     AutoTurret,
     Rifle,
     GrenadeLauncher,
-    StickyFoam
+    StickyFoam,
+    Flail,
 }
 
 public class UI : MonoBehaviour
@@ -210,6 +212,34 @@ public class UI : MonoBehaviour
                     PropellerUIPrefab = null;
 
                     break;
+                case PowerUp.StickyFoam:
+
+                    GameObject StickyFoamUIPrefab = Resources.Load<GameObject>("Prefabs/PowerUpsUI/StickyFoamUIButton");
+                    GameObject StickyFoamUIInstance = Instantiate(StickyFoamUIPrefab, powerUpsUISlot[i].transform);
+                    int StickyFoamIdx = i;
+                    uiEquipments[i] = StickyFoamUIInstance.GetComponent<UiEquipment>();
+                    StickyFoamUIInstance.GetComponent<Button>().onClick.AddListener(() => ChangePassivePowerUp(StickyFoamIdx));
+
+                    var StickyFoamActiveUiLink = playerNet.powerUpsGB[i].gameObject.AddComponent<PowerUpUiLink>();
+                    StickyFoamActiveUiLink.UIobject = StickyFoamUIInstance.transform.GetChild(0).gameObject;
+
+                    StickyFoamUIPrefab = null;
+
+                    break;
+                case PowerUp.AntiGravityModule:
+
+                    GameObject antiGravityModuleUIPrefab = Resources.Load<GameObject>("Prefabs/PowerUpsUI/AntiGravityModuleUIButton");
+                    GameObject antiGravityModuleUIInstance = Instantiate(antiGravityModuleUIPrefab, powerUpsUISlot[i].transform);
+                    int antiGravityModuleIdx = i;
+                    uiEquipments[i] = antiGravityModuleUIInstance.GetComponent<UiEquipment>();
+                    antiGravityModuleUIInstance.GetComponent<Button>().onClick.AddListener(() => ChangePassivePowerUp(antiGravityModuleIdx));
+
+                    var antiGravityModuleActiveUiLink = playerNet.powerUpsGB[i].gameObject.AddComponent<PowerUpUiLink>();
+                    antiGravityModuleActiveUiLink.UIobject = antiGravityModuleUIInstance.transform.GetChild(0).gameObject;
+
+                    StickyFoamUIPrefab = null;
+
+                    break;
                 case PowerUp.AutoTurret:
 
                     GameObject AutoTurretUIPrefab = Resources.Load<GameObject>("Prefabs/PowerUpsUI/AutoTurretUIButton");
@@ -249,17 +279,17 @@ public class UI : MonoBehaviour
                     GNLUIPrefab = null;
 
                     break;
-                case PowerUp.StickyFoam:
+                case PowerUp.Flail:
 
-                    GameObject StickyFoamUIPrefab = Resources.Load<GameObject>("Prefabs/PowerUpsUI/StickyFoamUIButton");
-                    GameObject StickyFoamUIInstance = Instantiate(StickyFoamUIPrefab, powerUpsUISlot[i].transform);
-                    StickyFoamUIInstance.GetComponent<Image>().color = Color.blue;
-                    int StickyFoamIdx = i;
-                    uiEquipments[i] = StickyFoamUIInstance.GetComponent<UiEquipment>();
-                    StickyFoamUIInstance.GetComponent<Button>().onClick.AddListener(() => ChangePassivePowerUp(StickyFoamIdx));
+                    GameObject FlailUIPrefab = Resources.Load<GameObject>("Prefabs/PowerUpsUI/FlailUIButton");
+                    GameObject FlailUIInstance = Instantiate(FlailUIPrefab, powerUpsUISlot[i].transform);
+                    FlailUIInstance.GetComponent<Image>().color = Color.blue;
+                    int FlailIdx = i;
+                    uiEquipments[i] = FlailUIInstance.GetComponent<UiEquipment>();
+                    FlailUIInstance.GetComponent<Button>().onClick.AddListener(() => ChangePassivePowerUp(FlailIdx));
 
-                    var StickyFoamActiveUiLink = playerNet.powerUpsGB[i].gameObject.AddComponent<PowerUpUiLink>();
-                    StickyFoamActiveUiLink.UIobject = StickyFoamUIInstance.transform.GetChild(0).gameObject;
+                    var FlailUiLink = playerNet.powerUpsGB[i].gameObject.AddComponent<PowerUpUiLink>();
+                    FlailUiLink.UIobject = FlailUIInstance.transform.GetChild(0).gameObject;
 
                     StickyFoamUIPrefab = null;
 

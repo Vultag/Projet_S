@@ -257,9 +257,11 @@ public class PlayerNet : NetworkBehaviour, IDamageable
         equipedPowerUpMap[0] = PowerUp.GraplinHook;
         equipedPowerUpMap[1] = PowerUp.Propeller;
         equipedPowerUpMap[2] = PowerUp.StickyFoam;
+        equipedPowerUpMap[3] = PowerUp.AntiGravityModule;
         equipedPowerUpMap[4] = PowerUp.Rifle;
         equipedPowerUpMap[5] = PowerUp.AutoTurret;
         equipedPowerUpMap[6] = PowerUp.GrenadeLauncher;
+        equipedPowerUpMap[7] = PowerUp.Flail;
 
         powerUps = new PowerUpInterface[8];
         powerUpsGB = new GameObject[8];
@@ -296,6 +298,52 @@ public class PlayerNet : NetworkBehaviour, IDamageable
                     powerUpsGB[i] = PropellerInstance;
                     powerUps[i] = powerUpsGB[i].GetComponent<PowerUpInterface>();
                     PropellerPrefab = null;
+
+                    break;
+                case PowerUp.StickyFoam:
+
+                    GameObject StickyFoamPrefab = Resources.Load<GameObject>("Prefabs/PowerUps/StickyFoam");
+                    GameObject StickyFoamInstance = Instantiate(StickyFoamPrefab, PlayerBody.transform);
+
+                    StickyFoam stickyFoam = StickyFoamInstance.GetComponent<StickyFoam>();
+                    stickyFoam.playerBody = PlayerBody;
+
+                    GameSyncManager.rapierToUnityDatabase.TryGet(PlayerBody.entityHandle, out var playerBodyData);
+                    Array.Resize(ref playerBodyData.trig_listener, playerBodyData.trig_listener.Length + 1);
+                    playerBodyData.trig_listener[playerBodyData.trig_listener.Length - 1] = stickyFoam.GetComponent<IRapierTriggerListener>();
+
+                    stickyFoam.shapeHandle = RapierWorld.body_add_circle_collider(
+                        RapierWorld.world,
+                        PlayerBody.entityHandle,
+                        1.75f, 0, 0, 0,
+                        (uint)CollisionLayer.Projectiles,
+                        true,
+                        true
+                        );
+                    RapierWorld.shape_set_enabled(RapierWorld.world, stickyFoam.shapeHandle, false);
+
+
+                    powerUpsGB[i] = StickyFoamInstance;
+                    powerUps[i] = powerUpsGB[i].GetComponent<PowerUpInterface>();
+                    //syncedUIstatesBitmask |= 1u << (i + 16);
+
+                    StickyFoamPrefab = null;
+
+                    break;
+                case PowerUp.AntiGravityModule:
+
+                    GameObject antiGravityModulePrefab = Resources.Load<GameObject>("Prefabs/PowerUps/AntiGravityModule");
+                    GameObject antiGravityModuleInstance = Instantiate(antiGravityModulePrefab, PlayerBody.transform);
+
+                    AntiGravityModule antiGravityModuleFoam = antiGravityModuleInstance.GetComponent<AntiGravityModule>();
+                    antiGravityModuleFoam.player = this;
+
+
+                    powerUpsGB[i] = antiGravityModuleInstance;
+                    powerUps[i] = powerUpsGB[i].GetComponent<PowerUpInterface>();
+                    //syncedUIstatesBitmask |= 1u << (i + 16);
+
+                    antiGravityModulePrefab = null;
 
                     break;
                 case PowerUp.AutoTurret:
@@ -364,34 +412,31 @@ public class PlayerNet : NetworkBehaviour, IDamageable
                     grenadePrefab = null;
 
                     break;
-                case PowerUp.StickyFoam:
+                case PowerUp.Flail:
 
-                    GameObject StickyFoamPrefab = Resources.Load<GameObject>("Prefabs/PowerUps/StickyFoam");
-                    GameObject StickyFoamInstance = Instantiate(StickyFoamPrefab, PlayerBody.transform);
+                    GameObject FlailPrefab = Resources.Load<GameObject>("Prefabs/PowerUps/Flail");
+                    GameObject FlailInstance = Instantiate(FlailPrefab, PlayerBody.transform);
 
-                    StickyFoam stickyFoam = StickyFoamInstance.GetComponent<StickyFoam>();
-                    stickyFoam.playerBody = PlayerBody;
+                    Flail flail = FlailInstance.GetComponent<Flail>();
+                    flail.player = this;
+                    RapierWorld.collider_set_memberships(RapierWorld.world, flail.spike_shape.colliderHandle, (uint)(CollisionLayer.Projectiles | team));
 
-                    GameSyncManager.rapierToUnityDatabase.TryGet(PlayerBody.entityHandle,out var playerBodyData);
-                    Array.Resize(ref playerBodyData.trig_listener, playerBodyData.trig_listener.Length+1);
-                    playerBodyData.trig_listener[playerBodyData.trig_listener.Length-1] = stickyFoam.GetComponent<IRapierTriggerListener>();
-
-                    stickyFoam.shapeHandle = RapierWorld.body_add_circle_collider(
-                        RapierWorld.world,
-                        PlayerBody.entityHandle,
-                        1.75f, 0, 0, 0,
-                        (uint)CollisionLayer.Projectiles,
-                        true,
-                        true
-                        );
-                    RapierWorld.shape_set_enabled(RapierWorld.world, stickyFoam.shapeHandle, false);
-
-
-                    powerUpsGB[i] = StickyFoamInstance;
+                    powerUpsGB[i] = FlailInstance;
                     powerUps[i] = powerUpsGB[i].GetComponent<PowerUpInterface>();
-                    //syncedUIstatesBitmask |= 1u << (i + 16);
 
-                    StickyFoamPrefab = null;
+                    var player_pos = RapierWorld.body_get_state(RapierWorld.world, player.PlayerBody.entityHandle);
+
+                    flail.spike_joint_handle = RapierWorld.joint_add_rope(RapierWorld.world,
+                        flail.body.entityHandle,
+                        player.PlayerBody.entityHandle,
+                        false,
+                        false,
+                        0, 0, 0, 0,
+                        7,
+                        false);
+
+                    FlailPrefab = null;
+
                     break;
             }
         }

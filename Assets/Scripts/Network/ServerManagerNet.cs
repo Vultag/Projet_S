@@ -486,7 +486,7 @@ public class ServerManagerNet : NetworkBehaviour
             /// Debuging restore and condition, its supposed to be the same
             /// IT Breakes non synced dynamic objects somehow -> exacts data wrong?
             //var temp = RapierWorld.body_get_state(RapierWorld.world, player.PlayerBody.entityHandle);
-            ///////////player.RestoreState(player.latestServerStatePayload);
+            player.RestoreState(player.latestServerStatePayload);
             //Debug.Log(new Vector2(player.latestServerStatePayload.playerPhyState.x- temp.x, player.latestServerStatePayload.playerPhyState.y-temp.y));
 
             if (player.latestServerStatePayload.playerMechanicsState.ticksTillPistonPushActivation != player.mechanicalState.ticksTillPistonPushActivation) Debug.LogError("ccccccccc " + player.latestServerStatePayload.playerMechanicsState.ticksTillPistonPushActivation + "   " + player.mechanicalState.ticksTillPistonPushActivation);

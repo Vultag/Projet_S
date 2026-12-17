@@ -466,6 +466,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::HarmfullSurface
   damage: 40
+  knockback: 2.5
 --- !u!1 &4198665327612077820
 GameObject:
   m_ObjectHideFlags: 0

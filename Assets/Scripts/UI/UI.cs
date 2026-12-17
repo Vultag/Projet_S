@@ -194,7 +194,7 @@ public class UI : MonoBehaviour
                     GraplinHookUIPrefab = null;
 
                     GameObject GraplinHookUICancelInstance = Instantiate(CancelPowerUpUIPrefab, GraplinHookUIInstance.transform);
-                    GraplinHookUICancelInstance.GetComponent<Button>().onClick.AddListener(() => player.RegisterAction(Action.PowerUpPassifAction2, new Vector2(GraplinHookIdx,0)));
+                    GraplinHookUICancelInstance.GetComponent<Button>().onClick.AddListener(() => player.RegisterAction(Action.PowerUpPassifAction1, new Vector2(GraplinHookIdx,0)));
                     var GraplinHookCancelUiLink = playerNet.powerUpsGB[i].GetComponent<Grapling>().hook.gameObject.AddComponent<PowerUpUiLink>();
                     GraplinHookCancelUiLink.UIobject = GraplinHookUICancelInstance;
 
@@ -343,31 +343,38 @@ public class UI : MonoBehaviour
 
         if (!uiRaycast.PointerOverUI(pos))
         {
+            aimAction = true;
             activeFinger = fingerIdx;
-
-            switch (playerNet.mechanicalState.selectedPowerUpIdx >= 0? playerNet.equipedPowerUpMap[playerNet.mechanicalState.selectedPowerUpIdx] : 0)
-            {
-                case PowerUp.None:
-
-                    break;
-                case PowerUp.GraplinHook:
-                    aimAction = true;
-                    player.RegisterAction(Action.PowerUpAction2, new Vector2(playerNet.mechanicalState.selectedPowerUpIdx,0));
-                    break;
-                case PowerUp.Propeller:
-                    aimAction = true;
-                    //player.RegisterAction(Action.PowerUpAction1, Vector2.zero);
-                    break;
-                case PowerUp.Rifle:
-                    aimAction = true;
-                    player.RegisterAction(Action.PowerUpAction1, Camera.main.ScreenToWorldPoint(pos) - player.PlayerBody.transform.position);
-                    break;
-                case PowerUp.GrenadeLauncher:
-                    aimAction = true;
-                    player.RegisterAction(Action.PowerUpAction1, Camera.main.ScreenToWorldPoint(pos) - player.PlayerBody.transform.position);
-                    break;
-            }
+            player.RegisterAction(Action.PressStarted, Camera.main.ScreenToWorldPoint(pos) - player.PlayerBody.transform.position);
         }
+
+        ////if (!uiRaycast.PointerOverUI(pos))
+        ////{
+        ////    activeFinger = fingerIdx;
+
+        ////    switch (playerNet.mechanicalState.selectedPowerUpIdx >= 0? playerNet.equipedPowerUpMap[playerNet.mechanicalState.selectedPowerUpIdx] : 0)
+        ////    {
+        ////        case PowerUp.None:
+
+        ////            break;
+        ////        case PowerUp.GraplinHook:
+        ////            aimAction = true;
+        ////            player.RegisterAction(Action.PowerUpAction2, new Vector2(playerNet.mechanicalState.selectedPowerUpIdx,0));
+        ////            break;
+        ////        case PowerUp.Propeller:
+        ////            aimAction = true;
+        ////            //player.RegisterAction(Action.PowerUpAction1, Vector2.zero);
+        ////            break;
+        ////        case PowerUp.Rifle:
+        ////            aimAction = true;
+        ////            player.RegisterAction(Action.PowerUpAction1, Camera.main.ScreenToWorldPoint(pos) - player.PlayerBody.transform.position);
+        ////            break;
+        ////        case PowerUp.GrenadeLauncher:
+        ////            aimAction = true;
+        ////            player.RegisterAction(Action.PowerUpAction1, Camera.main.ScreenToWorldPoint(pos) - player.PlayerBody.transform.position);
+        ////            break;
+        ////    }
+        ////}
     }
     public void ProcessPressReleased(byte fingerIdx, InputAction.CallbackContext ctx)
     {
@@ -376,35 +383,42 @@ public class UI : MonoBehaviour
             return;
 
         var pos = fingerIdx == 1 ? finger1Pos.ReadValue<Vector2>() : finger2Pos.ReadValue<Vector2>();
-        //if (!uiRaycast.PointerOverUI(pos))
+
         {
-
-            switch (playerNet.mechanicalState.selectedPowerUpIdx >= 0 ? playerNet.equipedPowerUpMap[playerNet.mechanicalState.selectedPowerUpIdx] : 0)
-            {
-                case PowerUp.None:
-
-                    break;
-                case PowerUp.GraplinHook:
-                    player.RegisterAction(Action.PowerUpAction1, Camera.main.ScreenToWorldPoint(pos) - player.PlayerBody.transform.position);
-                    break;
-                case PowerUp.Propeller:
-                    player.RegisterAction(Action.PowerUpAction2, Vector2.zero);
-                    break;
-                case PowerUp.Rifle:
-                    player.RegisterAction(Action.PowerUpAction2, Vector2.zero);
-                    break;
-                case PowerUp.GrenadeLauncher:
-                    player.RegisterAction(Action.PowerUpAction2, Vector2.zero);
-                    break;
-            }
+            player.RegisterAction(Action.PressReleased, Camera.main.ScreenToWorldPoint(pos) - player.PlayerBody.transform.position);
+            aimAction = false;
+            activeFinger = 0;
         }
-        aimAction = false;
-        activeFinger = 0;
+
+        //if (!uiRaycast.PointerOverUI(pos))
+        ////{
+
+        ////    switch (playerNet.mechanicalState.selectedPowerUpIdx >= 0 ? playerNet.equipedPowerUpMap[playerNet.mechanicalState.selectedPowerUpIdx] : 0)
+        ////    {
+        ////        case PowerUp.None:
+
+        ////            break;
+        ////        case PowerUp.GraplinHook:
+        ////            player.RegisterAction(Action.PowerUpAction1, Camera.main.ScreenToWorldPoint(pos) - player.PlayerBody.transform.position);
+        ////            break;
+        ////        case PowerUp.Propeller:
+        ////            player.RegisterAction(Action.PowerUpAction2, Vector2.zero);
+        ////            break;
+        ////        case PowerUp.Rifle:
+        ////            player.RegisterAction(Action.PowerUpAction2, Vector2.zero);
+        ////            break;
+        ////        case PowerUp.GrenadeLauncher:
+        ////            player.RegisterAction(Action.PowerUpAction2, Vector2.zero);
+        ////            break;
+        ////    }
+        ////}
+        ////aimAction = false;
+        ////activeFinger = 0;
     }
 
     public void SelectPowerUp(int powerUpIdx)
     {
-        if (playerNet.mechanicalState.selectedPowerUpIdx == powerUpIdx) powerUpIdx = -1;
+        ////if (playerNet.mechanicalState.selectedPowerUpIdx == powerUpIdx) powerUpIdx = -1;
         player.RegisterAction(Action.ChangeSelectedPowerUp, new Vector2(powerUpIdx, 0));
     }
     public void ChangePassivePowerUp(int powerUpIdx)

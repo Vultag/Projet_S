@@ -24,7 +24,7 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 442700320654927258}
   serializedVersion: 2
-  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: -50, y: -12.5, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
@@ -78,7 +78,7 @@ SpriteShapeRenderer:
   m_Enabled: 1
   m_CastShadows: 1
   m_ReceiveShadows: 1
-  m_DynamicOccludee: 1
+  m_DynamicOccludee: 0
   m_StaticShadowCaster: 0
   m_MotionVectors: 1
   m_LightProbeUsage: 1
@@ -213,6 +213,7 @@ GameObject:
   - component: {fileID: 7654567432739047701}
   - component: {fileID: 1720396837426924274}
   - component: {fileID: 5075002394219256304}
+  - component: {fileID: 6205209330671810720}
   m_Layer: 12
   m_Name: SpikeBall
   m_TagString: Untagged
@@ -257,7 +258,6 @@ MonoBehaviour:
   FreezeRotation: 0
   canSleep: 1
   isEnabled: 1
-  cyclicSyncing: 0
 --- !u!114 &1720396837426924274
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -297,6 +297,20 @@ MonoBehaviour:
     y: 7.09
   maxDistance: 7.09
   startEnabled: 1
+--- !u!114 &6205209330671810720
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7636615593269397186}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8df80cf0c7b27f64db76ca9c6d2a043e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::HarmfullSurface
+  damage: 20
+  knockback: 1.1
 --- !u!1 &7699778685556408920
 GameObject:
   m_ObjectHideFlags: 0

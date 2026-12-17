@@ -75,7 +75,6 @@ MonoBehaviour:
   FreezeRotation: 0
   canSleep: 1
   isEnabled: 1
-  cyclicSyncing: 0
 --- !u!114 &4701722511237459219
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -89,6 +88,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::HarmfullSurface
   damage: 60
+  knockback: 1.1
 --- !u!1 &2702616041517210946
 GameObject:
   m_ObjectHideFlags: 0

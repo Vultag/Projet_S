@@ -38,6 +38,9 @@ public class ServerManagerNet : NetworkBehaviour
     public GameObject playerPrefab;
     public Map map;
 
+    [SerializeField]
+    private ServerManager serverManager;
+
     static public uint tick;
 
     ////[HideInInspector]
@@ -45,15 +48,17 @@ public class ServerManagerNet : NetworkBehaviour
     [HideInInspector]
     public List<PlayerInitialisationData> playersInitialisationData = new List<PlayerInitialisationData>();
 
-    private uint latestServerStatePayloadTick = 0;
+    private uint latestServerStatePayloadTick = forcedInputDelay;
+    private uint latestSyncedTick = 0;
     private uint syncedTick = 0;
+    public const int forcedInputDelay = 10;
 
     private bool pendingServerData;
 
     public List<RapierBody> CyclicSyncObjectsHandle;
 
     [ClientRpc(Delivery = RpcDelivery.Unreliable)]
-    public void SendLatestDataPayloadsClientRpc(uint tick, 
+    public void SendLatestDataPayloadsClientRpc(uint tick,
         StatePayload[] playersStatePayloads,
         BodyStateFFI CycleSyncObjectState,
         ushort CycleSyncObjectStateIdx,
@@ -61,6 +66,10 @@ public class ServerManagerNet : NetworkBehaviour
     {
         /// Discard outdated ServerStatePayloads
         if (tick <= latestServerStatePayloadTick)
+            return;
+
+        /// Discard if earlyer ServerStatePayloads not yet processed
+        if (pendingServerData)
             return;
 
         //if (tick == latestServerStatePayloadTick + 1)
@@ -82,71 +91,63 @@ public class ServerManagerNet : NetworkBehaviour
         //Debug.Log(CyclicSyncObjectsHandle[0]);
     }
 
-    /// OPTI GC
-    //[ClientRpc(Delivery = RpcDelivery.Unreliable)]
-    //public void SendLatestDataPayloadsClientRpc(uint tick, InputPayload[] p1inputPayloads, InputPayload[] p2inputPayloads, InputPayload[] p3inputPayloads, InputPayload[] p4inputPayloads)
-    //{
-    /// Discard outdated ServerStatePayloads
-    //if (tick <= latestServerStatePayloadTick)
-    //    return;
 
-    //uint newInputsNum = tick - latestServerStatePayloadTick;
+    [ClientRpc(Delivery = RpcDelivery.Reliable)]
+    public void ClientTickJumpOrderClientRpc(int leadingPlayerTickEstimatedPlayerTickLatency, ulong clientID, ClientRpcParams rpcParams)
+    {
+        Debug.Log("advance " + leadingPlayerTickEstimatedPlayerTickLatency + " frames");
 
-    //latestServerStatePayloadTick = tick;
-    //pendingServerData = true;
+        ///OPTI
+        /// identify local player
+        if (GameSyncManager.Players.Count == 0) Debug.LogError("888888888888888888888888888888888");
+        PlayerNet localPlayer = GameSyncManager.Players[0];
+        foreach (var player in GameSyncManager.Players)
+        {
+            if(player.IsLocalPlayer)
+                localPlayer = (PlayerNet)player;
+        }
 
-    /// OPTI
-    //if(!Players[0].IsOwner)
-    //{
-    //    for (int i = 0; i < newInputsNum; i++)
-    //    {
-    //        Players[0].inputPayloadRBuffer.Write(p1inputPayloads[i]);
-    //    }
-    //}
-    //if (Players.Count == 1) return;
-    //if (!Players[1].IsOwner)
-    //{
-    //    for (int i = 0; i < newInputsNum; i++)
-    //    {
-    //        Players[1].inputPayloadRBuffer.Write(p2inputPayloads[i]);
-    //    }
-    //}
-    //if (Players.Count == 2) return;
-    //if (!Players[2].IsOwner)
-    //{
-    //    for (int i = 0; i < newInputsNum; i++)
-    //    {
-    //        Players[2].inputPayloadRBuffer.Write(p3inputPayloads[i]);
-    //    }
-    //}
-    //if (Players.Count == 3) return;
-    //if (!Players[3].IsOwner)
-    //{
-    //    for (int i = 0; i < newInputsNum; i++)
-    //    {
-    //        Players[3].inputPayloadRBuffer.Write(p4inputPayloads[i]);
-    //    }
-    //}
+        var paddingInputPayload = new InputPayload();
+        while (leadingPlayerTickEstimatedPlayerTickLatency>0)
+        {
+            paddingInputPayload.tick = tick + forcedInputDelay;
 
-    //}
+            localPlayer.inputPayloadRBuffer.Write(paddingInputPayload);
+            localPlayer.inputPayloadRBufferTransmitor.Write(paddingInputPayload);
 
+            foreach (var player in GameSyncManager.Players)
+            {
+                ////player.Tick((short)(player.tickDelay - ServerManagerNet.forcedInputDelay));
+                ////player.tickDelay = (short)Mathf.Min(player.tickDelay+1,0);
+                player.Tick((short)Mathf.Min((short)(ServerManagerNet.tick - player.latestInputsRecivedTick), 0));
+            }
+            GameSyncManager.gameManager.Tick(0);
+            RapierWorld.PhysicsStep(PlayerNet.gameFixedDeltaTime);
 
+            ServerManagerNet.tick++;
 
+            leadingPlayerTickEstimatedPlayerTickLatency--;
+        }
 
-    //[ClientRpc(Delivery = RpcDelivery.Reliable)]
-    //public void InitializePlayerClientRpc(StatePayload[] statePayloads, ClientRpcParams rpcParams)
-    //{
-    //    /// OPTI
-    //    for (int i = 0; i < Players.Count; i++)
-    //    {
-    //        if (Players[i].IsOwner)
-    //        {
-    //            Players[i].GetComponent<Player>().enabled = true;
-    //            Players[i].GetComponent<Player>().syncTick(statePayloads[0].tick);
-    //        }
-    //        Players[i].latestServerStatePayload = statePayloads[i];
-    //    }
-    //}
+        localPlayer.latestInputsRecivedTick = tick + forcedInputDelay;
+
+        ReturnClientJumpOrderFlagServerRpc(clientID, localPlayer.inputPayloadRBufferTransmitor.GetArray(), localPlayer.inputPayloadRBufferTransmitor.head, tick + forcedInputDelay);
+
+    }
+    [Rpc(SendTo.Server, Delivery = RpcDelivery.Reliable, InvokePermission = RpcInvokePermission.Everyone)]
+    public void ReturnClientJumpOrderFlagServerRpc(ulong clientID, InputPayload[] inputPayloadTransmitor, short transmitorHead, uint tick)
+    {
+        int localPlayerIdx = 0;
+        for (int i = 0; i < GameSyncManager.Players.Count; i++)
+        {
+
+            if (GameSyncManager.Players[i].OwnerClientId == clientID)
+                localPlayerIdx = i;
+        }
+        serverManager.clientJumpOrderFlags[localPlayerIdx] = true;
+        /// Make sure inputs are up to date
+        GameSyncManager.Players[localPlayerIdx].TransmitInputs(ref inputPayloadTransmitor, transmitorHead, tick);
+    }
 
     [ClientRpc(Delivery = RpcDelivery.Reliable)]
     public void playerJoinClientRpc(PlayerInitialisationData playerInitialisationData, StatePayload statePayload, ulong newClientID, ClientRpcParams rpcParams)
@@ -189,13 +190,13 @@ public class ServerManagerNet : NetworkBehaviour
                 break;
         }
 
-        //RapierWorld.body_add_force(
-        //      RapierWorld.world,
-        //      newPlayer.PlayerBody.entityHandle,
-        //      startForceDir.x * 100,
-        //      startForceDir.y * 100,
-        //      0
-        //  );
+        ////RapierWorld.body_add_force(
+        ////      RapierWorld.world,
+        ////      newPlayer.PlayerBody.entityHandle,
+        ////      startForceDir.x * 100,
+        ////      startForceDir.y * 100,
+        ////      0
+        ////  );
 
 
         /// Sync stick
@@ -204,7 +205,11 @@ public class ServerManagerNet : NetworkBehaviour
             ServerManagerNet.tick = statePayload.tick;
             //Debug.Log(newPlayer.IsLocalPlayer);
         }
-        Debug.Log("spawn at  " + ServerManagerNet.tick);
+
+        ReturnClientJumpOrderFlagServerRpc(newClientID, newPlayer.inputPayloadRBufferTransmitor.GetArray(), newPlayer.inputPayloadRBufferTransmitor.head, statePayload.tick);
+
+
+        //Debug.Log("spawn at  " + ServerManagerNet.tick);
 
         //for (int i = 0; i < GameSyncManager.Players.Count; i++)
         //{
@@ -216,107 +221,6 @@ public class ServerManagerNet : NetworkBehaviour
         //}
 
     }
-
-
-    /// OPTI
-    //[ClientRpc(Delivery = RpcDelivery.Reliable)]
-    //public void SyncPlayersClientRpc(GameInitialisationData initialisationData,StatePayload[] statePayloads, ulong newClientID)
-    //{
-    //    //Color playerColor = Color.white;
-    //    //CollisionLayer team = CollisionLayer.TeamA;
-    //    {
-
-    //        int i = 0;
-    //        foreach (var item in NetworkManager.Singleton.ConnectedClients.Values)
-    //        {
-    //            i++;
-    //            Players.Add(item.PlayerObject.GetComponent<PlayerNet>());
-
-
-    //            Players[i].playerIcon.color = initialisationData;
-
-    //            if (Players[i].IsOwner)
-    //            {
-    //                Players[i].GetComponent<Player>().enabled = true;
-    //                Players[i].GetComponent<Player>().syncTick(statePayloads[0].tick);
-    //                RapierWorld.collider_set_memberships(
-    //                   RapierWorld.world,
-    //                   Players[i].PlayerBody.entityHandle,
-    //                   (uint)(CollisionLayer.Player | team)
-    //                   );
-
-    //                Players[i].GetComponent<PlayerNet>().team = team;
-    //                Players[i].GetComponent<PlayerNet>().enabled = true;
-    //            }
-    //            else
-    //            {
-    //                Players[i].latestInputsRecivedTick = statePayloads[0].tick;
-    //            }
-    //            Players[i].latestServerStatePayload = statePayloads[i];
-
-
-
-
-
-    //            //switch (i)
-    //            //{
-    //            //    case 1:
-    //            //        playerColor = Color.red;
-    //            //        break;
-    //            //    case 2:
-    //            //        playerColor = Color.blue;
-    //            //        team = CollisionLayer.TeamB;
-    //            //        break;
-    //            //    case 3:
-    //            //        playerColor = Color.green;
-    //            //        team = CollisionLayer.TeamC;
-    //            //        break;
-    //            //    case 4:
-    //            //        playerColor = Color.grey;
-    //            //        team = CollisionLayer.TeamD;
-    //            //        break;
-
-    //            //}
-    //            //item.PlayerObject.GetComponent<PlayerNet>().playerIcon.color = playerColor;
-    //        }
-    //    }
-
-    //    //for (int i = 0; i < Players.Count; i++)
-    //    //{
-    //    //    if (!Players[i].IsOwner)
-    //    //    {
-    //    //        Players[i].latestInputsRecivedTick = statePayloads[0].tick;
-    //    //    }
-    //    //}
-    //    //if (newClientID != NetworkManager.Singleton.LocalClientId)
-    //    //{
-    //    //    return;
-    //    //}
-    //    //for (int i = 0; i < Players.Count; i++)
-    //    //{
-    //    //    if (Players[i].IsOwner)
-    //    //    {
-    //    //        Players[i].GetComponent<Player>().enabled = true;
-    //    //        Players[i].GetComponent<Player>().syncTick(statePayloads[0].tick);
-    //    //        RapierWorld.collider_set_memberships(
-    //    //           RapierWorld.world,
-    //    //           Players[i].PlayerBody.entityHandle,
-    //    //           (uint)(CollisionLayer.Player | team)
-    //    //           );
-
-    //    //        Players[i].GetComponent<PlayerNet>().team = team;
-    //    //        Players[i].GetComponent<PlayerNet>().enabled = true;
-    //    //    }
-    //    //    else
-    //    //    {
-    //    //        Players[i].latestInputsRecivedTick = statePayloads[0].tick;
-    //    //    }
-
-
-
-    //    //    Players[i].latestServerStatePayload = statePayloads[i];
-    //    }
-    //}
 
     /// <summary>
     /// To avoid rolling back to a tick where some phy object didn't exist yet
@@ -332,9 +236,54 @@ public class ServerManagerNet : NetworkBehaviour
     }
 
 
+    public bool ServerCheckUp()
+    {
+        bool syncingTick = false;
+
+        if (pendingServerData)
+        {
+            if (latestServerStatePayloadTick == tick)
+            {
+                //syncingTick = true;
+            }
+            else if (latestServerStatePayloadTick < tick)
+            {
+                uint latestCommonConfirmedInputTick = uint.MaxValue;
+                foreach (PlayerNet player in GameSyncManager.Players)
+                {
+                    latestCommonConfirmedInputTick = latestCommonConfirmedInputTick > player.latestInputsConfirmedTick ? player.latestInputsConfirmedTick : latestCommonConfirmedInputTick;
+                }
+                if (latestCommonConfirmedInputTick >= latestServerStatePayloadTick)
+                    CompleteReconciliation();
+            }
+
+        }
+
+            return syncingTick;
+    }
+
+    public void CopyServerAndSave()
+    {
+        /// NEW LATEST WORLD SYNC
+        foreach (PlayerNet player in GameSyncManager.Players)
+        {
+            player.RestoreState(player.latestServerStatePayload);
+            if (player.latestServerStatePayload.playerMechanicsState.ticksTillPistonPushActivation != player.mechanicalState.ticksTillPistonPushActivation) Debug.LogError("ccccccccc " + player.latestServerStatePayload.playerMechanicsState.ticksTillPistonPushActivation + "   " + player.mechanicalState.ticksTillPistonPushActivation);
+        }
+        RapierWorld.body_set_state(RapierWorld.world, CyclicSyncObjectsHandle[GameSyncManager.CyclingRigidbodyStateIdx].entityHandle, GameSyncManager.CyclingRigidbodyState);
+        GameSyncManager.GameSyncSave();
+        syncedTick = latestServerStatePayloadTick;
+        pendingServerData = false;
+    }
+
+
     public void Reconciliation()
     {
         if (latestServerStatePayloadTick>tick) Debug.LogError("azeazeazeazeazeazeazeazeazeazeazeazeaze");
+
+
+
+        return;
 
         uint latestCommonInputTick = uint.MaxValue;
         foreach (PlayerNet player in GameSyncManager.Players)
@@ -371,6 +320,7 @@ public class ServerManagerNet : NetworkBehaviour
 
 
     }
+    /*
     private void SimulationJump(uint latestCommonInputTick)
     {
 
@@ -429,8 +379,19 @@ public class ServerManagerNet : NetworkBehaviour
         }
 
     }
+    */
     private void CompleteReconciliation()
     {
+        { 
+            //debug
+            uint latestCommonInputTick = uint.MaxValue;
+            foreach (PlayerNet player in GameSyncManager.Players)
+            {
+                latestCommonInputTick = latestCommonInputTick > player.latestInputsConfirmedTick ? player.latestInputsConfirmedTick : latestCommonInputTick;
+            }
+            if (latestCommonInputTick < latestServerStatePayloadTick) Debug.LogError("PB   " + latestCommonInputTick + "    " + latestServerStatePayloadTick);
+        }
+
         ///debug
         /*
         if (newServerStatePayloadTick != statePayloadRBuffer.tick)
@@ -470,7 +431,7 @@ public class ServerManagerNet : NetworkBehaviour
                 syncedTick++;
                 foreach (PlayerNet playerNet in GameSyncManager.Players)
                 {
-                    playerNet.Tick((short)(syncedTick - playerNet.latestInputsRecivedTick));
+                    playerNet.Tick((short)((syncedTick - playerNet.latestInputsRecivedTick)));
                     ///Debug.Log(player.inputPayloadRBuffer.Read(relativeRollbackTicksTillSync).direction);
                 }
                 GameSyncManager.gameManager.Tick((short)(syncedTick - tick));
@@ -512,16 +473,16 @@ public class ServerManagerNet : NetworkBehaviour
                 foreach (PlayerNet playerNet in GameSyncManager.Players)
                 {
                     short relativeRollbackTicksForProjection = (short)Mathf.Min((rollbackTicksForProjection + (short)(tick - playerNet.latestInputsRecivedTick)), 0);
-                    playerNet.Tick(relativeRollbackTicksForProjection);
+                    playerNet.Tick((short)(relativeRollbackTicksForProjection));
                 }
                 GameSyncManager.gameManager.Tick(rollbackTicksForProjection);
 
                 RapierWorld.PhysicsStep(PlayerNet.gameFixedDeltaTime);
             }
-            foreach (PlayerNet playerNet in GameSyncManager.Players)
-            {
-                playerNet.tickDelay = (short)Mathf.Min((short)(tick - playerNet.latestInputsRecivedTick),0f);
-            }
+            ////foreach (PlayerNet playerNet in GameSyncManager.Players)
+            ////{
+            ////    playerNet.tickDelay = (short)Mathf.Min((short)(tick - playerNet.latestInputsRecivedTick),0f);
+            ////}
             GameSyncManager.DEBUGprojection = false;
         }
 

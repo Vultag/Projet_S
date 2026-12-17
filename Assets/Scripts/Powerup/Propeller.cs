@@ -48,6 +48,7 @@ public class Propeller : MonoBehaviour, PowerUpInterface
 
     public void PowerUpDisable()
     {
+        //Debug.Log("disable");
         flames.SetActive(false);
     }
 

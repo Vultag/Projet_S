@@ -64,7 +64,7 @@ public struct MechanicsState : INetworkSerializable
     {
         return new MechanicsState
         {
-            ticksTillPistonPushActivation = 50,
+            ticksTillPistonPushActivation = 10,
             revertCooldown = 120,
             activeRevertCooldown = 0,
             pistonPushOrPull = 0,
@@ -109,10 +109,14 @@ public enum Action // *
     ChangeSelectedPowerUp,
     ChangePassivePowerUp,
     //CancelPowerUp,
-    PowerUpAction1,
-    PowerUpAction2,
+
+    PressStarted,
+    PressReleased,
+    ////PowerUpAction1,
+    ////PowerUpAction2,
     PowerUpPassifAction1,
     PowerUpPassifAction2
+
     //GraplingShoot,
     //GraplingDetatch,
     //PropellingStart,
@@ -204,13 +208,14 @@ public class PlayerNet : NetworkBehaviour, IDamageable
 
     public const float gameFixedDeltaTime = 1f / 60f;
 
-
     [HideInInspector]
     public RingBuffer<InputPayload> inputPayloadRBuffer;
     [HideInInspector]
     public RingBuffer<InputPayload> inputPayloadRBufferTransmitor;
     [HideInInspector]
     public uint latestInputsRecivedTick;
+    [HideInInspector]
+    public uint latestInputsConfirmedTick;
     //[HideInInspector]
     //public RingBuffer<StatePayload> statePayloadRBuffer;
 
@@ -230,8 +235,8 @@ public class PlayerNet : NetworkBehaviour, IDamageable
 
     private Player player;
 
-    [HideInInspector]
-    public short tickDelay;
+    ////[HideInInspector]
+    ////public short tickDelay;
 
     public uint syncedUIstatesBitmask;
     //public Queue<InputPayload> anteriorConfigurationActionQueue;
@@ -449,6 +454,12 @@ public class PlayerNet : NetworkBehaviour, IDamageable
 
         //if(NetworkManager.Singleton.ConnectedClientsIds.Count == GameSyncManager.Players.Count)
         servernet.PromoteTickAsSynced();
+        for (int i = 0; i < ServerManagerNet.forcedInputDelay; i++)
+        {
+            inputPayloadRBuffer.Write(new InputPayload { tick = (uint)(ServerManagerNet.tick+i) });
+            inputPayloadRBufferTransmitor.Write(new InputPayload { tick = (uint)(ServerManagerNet.tick + i) });
+        }
+
 
         if (IsServer)
         {
@@ -552,37 +563,7 @@ public class PlayerNet : NetworkBehaviour, IDamageable
     }
 
     #region Action Processing
-    //public void ProcessAnteriorConfigurationAction(Action configurationAction, Vector2 delta)
-    //{
-    //    //int activePowerUpZeroedIdx = (int)mechanicalState.selectedPowerUpZeroedIdx;
-    //    switch (configurationAction)
-    //    {
-    //        case Action.ChangeSelectedPowerUp:
 
-    //            if (mechanicalState.selectedPowerUpIdx >= 0)
-    //            {
-    //                powerUps[mechanicalState.selectedPowerUpIdx].PowerUpSelection(false);
-    //            }
-    //            if (delta.x >= 0)
-    //            {
-    //                powerUps[(int)delta.x].PowerUpSelection(true);
-    //            }
-    //            Debug.Log("mmmmmmmm   " + ServerManagerNet.tick + "  xxxxx   " + (int)delta.x);
-    //            mechanicalState.selectedPowerUpIdx = (int)delta.x;
-    //            syncedUIstatesBitmask |= (1u << (int)(delta.x));
-
-    //            break;
-    //        case Action.ChangePassivePowerUp:
-    //            int powerUpIdx = (int)delta.x;
-    //            uint newPowerUpState = (uint)((mechanicalState.PowerUpsStates >> powerUpIdx) & 1)^1;
-    //            powerUps[powerUpIdx].PowerUpSelection(newPowerUpState == 1);
-    //            mechanicalState.PowerUpsStates = (byte)(mechanicalState.PowerUpsStates & ~(1u << powerUpIdx) | (newPowerUpState << powerUpIdx));
-    //            syncedUIstatesBitmask = (uint)(syncedUIstatesBitmask & ~(1u << powerUpIdx) | (newPowerUpState << powerUpIdx));
-
-    //            break;
-    //    }
-
-    //}
     private void ProcessAction(Action action, Vector2 delta)
     {
         switch (action)
@@ -606,25 +587,30 @@ public class PlayerNet : NetworkBehaviour, IDamageable
                 break;
             case Action.ChangeSelectedPowerUp:
 
+                int powerUpIdx = (int)delta.x;
+                uint activateOrDeactivate = (uint)(powerUpIdx == mechanicalState.selectedPowerUpIdx ? 0 : 1);
+                //uint newPowerUpState = (uint)((mechanicalState.PowerUpsStates >> powerUpIdx) & 1) ^ 1;
                 if (mechanicalState.selectedPowerUpIdx >= 0)
                 {
                     powerUps[mechanicalState.selectedPowerUpIdx].PowerUpSelection(false);
                 }
-                if (delta.x >= 0)
+                //Debug.Log(activateOrDeactivate);
+                if (activateOrDeactivate < 0 | activateOrDeactivate > 1) Debug.LogError("azaekpazep  " + activateOrDeactivate);
+                if (activateOrDeactivate == 1)
                 {
                     powerUps[(int)delta.x].PowerUpSelection(true);
                 }
-                //if(GameSyncManager.syncingPhase)Debug.Log("bbbbbbbb   " + ServerManagerNet.tick + "  nn   " + (int)delta.x);
-                mechanicalState.selectedPowerUpIdx = (int)delta.x;
-                syncedUIstatesBitmask |= (1u << (int)(delta.x));
+                mechanicalState.selectedPowerUpIdx = activateOrDeactivate == 0 ? -1 : powerUpIdx;
+                syncedUIstatesBitmask = (uint)(syncedUIstatesBitmask & ~(1u << powerUpIdx) | (activateOrDeactivate << powerUpIdx));
 
                 break;
             case Action.ChangePassivePowerUp:
-                int powerUpIdx = (int)delta.x;
-                uint newPowerUpState = (uint)((mechanicalState.PowerUpsStates >> powerUpIdx) & 1)^1;
-                powerUps[powerUpIdx].PowerUpSelection(newPowerUpState == 1);
-                mechanicalState.PowerUpsStates = (byte)(mechanicalState.PowerUpsStates & ~(1u << powerUpIdx) | (newPowerUpState << powerUpIdx));
-                syncedUIstatesBitmask = (uint)(syncedUIstatesBitmask & ~(1u << powerUpIdx) | (newPowerUpState << powerUpIdx));
+
+                int passivePowerUpIdx = (int)delta.x;
+                uint newPassivePowerUpState = (uint)((mechanicalState.PowerUpsStates >> passivePowerUpIdx) & 1)^1;
+                powerUps[passivePowerUpIdx].PowerUpSelection(newPassivePowerUpState == 1);
+                mechanicalState.PowerUpsStates = (byte)(mechanicalState.PowerUpsStates & ~(1u << passivePowerUpIdx) | (newPassivePowerUpState << passivePowerUpIdx));
+                syncedUIstatesBitmask = (uint)(syncedUIstatesBitmask & ~(1u << passivePowerUpIdx) | (newPassivePowerUpState << passivePowerUpIdx));
 
                 break;
             case Action.Aim:
@@ -634,16 +620,28 @@ public class PlayerNet : NetworkBehaviour, IDamageable
                     powerUps[mechanicalState.selectedPowerUpIdx].PowerUpAim(delta);
                 }
                 break;
-            case Action.PowerUpAction1:
-                if (mechanicalState.selectedPowerUpIdx < 0) Debug.LogError(mechanicalState.selectedPowerUpIdx);
-                powerUps[mechanicalState.selectedPowerUpIdx].PowerUpAction1(delta);
+            case Action.PressStarted:
 
+                if(mechanicalState.selectedPowerUpIdx >= 0)
+                    powerUps[mechanicalState.selectedPowerUpIdx].PowerUpAction1(delta);
                 break;
 
-            case Action.PowerUpAction2:
-                if (mechanicalState.selectedPowerUpIdx < 0) Debug.LogError(mechanicalState.selectedPowerUpIdx + "  pp  "+ServerManagerNet.tick);
-                powerUps[mechanicalState.selectedPowerUpIdx].PowerUpAction2(delta);
+            case Action.PressReleased:
+
+                //Debug.Log(mechanicalState.selectedPowerUpIdx);
+                if (mechanicalState.selectedPowerUpIdx >= 0)
+                    powerUps[mechanicalState.selectedPowerUpIdx].PowerUpAction2(delta);
                 break;
+
+
+            ////case Action.PowerUpAction1:
+            ////    if (mechanicalState.selectedPowerUpIdx < 0) Debug.LogError(mechanicalState.selectedPowerUpIdx);
+            ////    powerUps[mechanicalState.selectedPowerUpIdx].PowerUpAction1(delta);
+            ////    break;
+            ////case Action.PowerUpAction2:
+            ////    if (mechanicalState.selectedPowerUpIdx < 0) Debug.LogError(mechanicalState.selectedPowerUpIdx + "  pp  "+ServerManagerNet.tick);
+            ////    powerUps[mechanicalState.selectedPowerUpIdx].PowerUpAction2(delta);
+            ////    break;
             case Action.PowerUpPassifAction1:
                 powerUps[(int)delta.x].PowerUpAction1(Vector2.zero);
                 break;
@@ -659,7 +657,7 @@ public class PlayerNet : NetworkBehaviour, IDamageable
     {
         InputPayload payload = inputPayloadRBuffer.Read(relativeTick);
 
-        if (payload.tick > ServerManagerNet.tick) Debug.LogError("j xcwxcwx " + relativeTick + "  " + payload.tick + "  " + ServerManagerNet.tick + " " + latestInputsRecivedTick);
+        //if (payload.tick > ServerManagerNet.tick) Debug.LogError("j xcwxcwx " + relativeTick + "  " + payload.tick + "  " + ServerManagerNet.tick + " " + latestInputsRecivedTick);
 
         mechanicalState.energy = Mathf.Min(mechanicalState.energy + 0.08f*50, 100);
 
@@ -727,7 +725,7 @@ public class PlayerNet : NetworkBehaviour, IDamageable
         mechanicalState.activeRevertCooldown = 1;
         mechanicalState.pistonPushArmed = 0;
         mechanicalState.revertCooldown = 120;
-        mechanicalState.ticksTillPistonPushActivation = 50;
+        mechanicalState.ticksTillPistonPushActivation = 10;
         mechanicalState.pistonPushOrPull = 1;
     }
     private void setMotorPull()
@@ -770,29 +768,89 @@ public class PlayerNet : NetworkBehaviour, IDamageable
 
         inputPayloadRBuffer.Write(inputPayload);
         inputPayloadRBufferTransmitor.Write(inputPayload);
-        SendInputPayloadServerRPC(inputPayloadRBufferTransmitor.GetArray(), inputPayloadRBufferTransmitor.head, ServerManagerNet.tick);
-        latestInputsRecivedTick = ServerManagerNet.tick;
+        SendInputPayloadServerRPC(inputPayloadRBufferTransmitor.GetArray(), inputPayloadRBufferTransmitor.head, ServerManagerNet.tick + ServerManagerNet.forcedInputDelay);
+        
+        latestInputsRecivedTick = ServerManagerNet.tick + ServerManagerNet.forcedInputDelay;
 
         //if (inputPayload.pistonPush) Debug.Log("push sent at " + Time.realtimeSinceStartup);
     }
 
 
-    ////[ServerRpc(Delivery = RpcDelivery.Unreliable)]
-    ////public void testServerRPC()
-    ////{
-    ////    Debug.Log("b " + Time.realtimeSinceStartup);
-    ////    testClientRPC();
-    ////}
-    ////[ClientRpc(Delivery = RpcDelivery.Unreliable)]
-    ////private void testClientRPC()
-    ////{
-    ////    Debug.Log("c " + Time.realtimeSinceStartup);
-    ////}
-
     /// OPTI : GARBAGE
     /// OPTI : Dont send every frames ? overloads the network and copies anyway
     [ServerRpc(Delivery = RpcDelivery.Unreliable)]
     private void SendInputPayloadServerRPC(InputPayload[] inputPayloadTransmitor, short transmitorHead,uint tick, ServerRpcParams rpcParams = default)//(FixedList64Bytes<InputPayload> clientInputBatch)
+    {
+
+        TransmitInputs(ref inputPayloadTransmitor,transmitorHead,tick);
+
+        ulong sender = rpcParams.Receive.SenderClientId;
+
+        SendPlayersInputPayloadClientRpc(inputPayloadTransmitor, transmitorHead, tick, sender);
+
+
+    }
+    [ClientRpc(Delivery = RpcDelivery.Unreliable)]
+    private void SendPlayersInputPayloadClientRpc(InputPayload[] inputPayloadTransmitor, short transmitorHead, uint tick, ulong sender)//(FixedList64Bytes<InputPayload> clientInputBatch)
+    {
+        //if (inputPayload.pistonPush) Debug.Log("recived at " + ServerManagerNet.tick);
+        //Debug.Log(tick);
+        //Debug.Log(latestInputsRecivedTick);
+        //Debug.Log(transmitorHead);
+        //if (i <= 0) Debug.Log(tick);
+
+        short i = (short)(tick - latestInputsConfirmedTick);
+
+        if (i <= 0) return;
+        if (i > PlayerNet.PayloadTransmiotorRBufferSize)
+        {
+            /// Pad the inputbuffer with copies of the latest inputpayload knowed 
+            var latestInput = inputPayloadRBuffer.Read(0);
+            var lostInputs = i - PlayerNet.PayloadTransmiotorRBufferSize;
+            Debug.LogError("INPUTS LOSS " + lostInputs);
+            //Debug.LogError(" will require resync before resuming because of action order breaking ");
+            for (uint y = 0; y < lostInputs; y++)
+            {
+                inputPayloadRBuffer.Write(latestInput); 
+            }
+            i = PlayerNet.PayloadTransmiotorRBufferSize;
+        }
+        /// Override inputs written locally
+        if (NetworkManager.Singleton.LocalClientId == sender)
+        {
+            short y = (short)(tick - latestInputsRecivedTick);
+            if (y > 0) Debug.LogError("azeaofkpsdofkps");
+            while (i > 0)
+            {
+                i--;
+                //Debug.Log(((transmitorHead - i) + PlayerNet.PayloadTransmiotorRBufferSize) % PlayerNet.PayloadTransmiotorRBufferSize);
+                InputPayload inputs = inputPayloadTransmitor[((transmitorHead - i) + PlayerNet.PayloadTransmiotorRBufferSize) % PlayerNet.PayloadTransmiotorRBufferSize];
+                inputPayloadRBuffer.WriteAt((short)(-i + y), inputs);
+
+
+            }
+        }
+        else
+        {
+            while (i > 0)
+            {
+                i--;
+                //Debug.Log(((transmitorHead - i) + PlayerNet.PayloadTransmiotorRBufferSize) % PlayerNet.PayloadTransmiotorRBufferSize);
+                InputPayload inputs = inputPayloadTransmitor[((transmitorHead - i) + PlayerNet.PayloadTransmiotorRBufferSize) % PlayerNet.PayloadTransmiotorRBufferSize];
+                inputPayloadRBuffer.Write(inputs);
+                //anteriorConfigurationActionQueue.Enqueue(inputs);
+                //if (inputPayloadRBuffer.Read(0).action1 == Action.Push) Debug.Log("push recived at " + Time.realtimeSinceStartup);
+            }
+            latestInputsRecivedTick = tick;
+        }
+
+
+
+        ///tickDelay += (short)(latestInputsRecivedTick -tick);
+        latestInputsConfirmedTick = tick;
+    }
+
+    public void TransmitInputs(ref InputPayload[] inputPayloadTransmitor, short transmitorHead, uint tick)
     {
         short i = (short)(tick - latestInputsRecivedTick);
         //Debug.Log(tick);
@@ -805,7 +863,7 @@ public class PlayerNet : NetworkBehaviour, IDamageable
             var latestInput = inputPayloadRBuffer.Read(0);
             var lostInputs = i - PlayerNet.PayloadTransmiotorRBufferSize;
             Debug.LogError("INPUTS LOSS " + lostInputs);
-            Debug.LogError(" will require resync before resuming because of action order breaking ");
+            //Debug.LogError(" will require resync before resuming because of action order breaking ");
             for (uint y = 0; y < lostInputs; y++)
             {
                 inputPayloadRBuffer.Write(latestInput);
@@ -819,55 +877,6 @@ public class PlayerNet : NetworkBehaviour, IDamageable
             inputPayloadRBuffer.Write(inputs);
             //if (inputPayloadRBuffer.Read(0).pistonPush) Debug.Log("push recived at " + Time.realtimeSinceStartup);
         }
-        latestInputsRecivedTick = tick;
-
-        ulong sender = rpcParams.Receive.SenderClientId;
-
-        //if (inputPayload.pistonPush) Debug.Log("recived at " + ServerManagerNet.tick);
-
-        foreach (ulong clientId in NetworkManager.Singleton.ConnectedClientsIds)
-        {
-            if (clientId == sender)
-                continue;
-
-            SendOtherPlayersInputPayloadClientRpc(inputPayloadTransmitor, transmitorHead, tick, new ClientRpcParams{Send = new ClientRpcSendParams{TargetClientIds = new[] { clientId }}});
-        }
-
-
-    }
-    [ClientRpc(Delivery = RpcDelivery.Unreliable)]
-    private void SendOtherPlayersInputPayloadClientRpc(InputPayload[] inputPayloadTransmitor, short transmitorHead, uint tick, ClientRpcParams rpcParams)//(FixedList64Bytes<InputPayload> clientInputBatch)
-    {
-        //if (inputPayload.pistonPush) Debug.Log("recived at " + ServerManagerNet.tick);
-        short i = (short)(tick - latestInputsRecivedTick);
-        //Debug.Log(tick);
-        //Debug.Log(latestInputsRecivedTick);
-        //Debug.Log(transmitorHead);
-        //if (i <= 0) Debug.Log(tick);
-        if (i <= 0) return;
-        if (i > PlayerNet.PayloadTransmiotorRBufferSize)
-        {
-            /// Pad the inputbuffer with copies of the latest inputpayload knowed 
-            var latestInput = inputPayloadRBuffer.Read(0);
-            var lostInputs = i - PlayerNet.PayloadTransmiotorRBufferSize;
-            Debug.LogError("INPUTS LOSS " + lostInputs);
-            Debug.LogError(" will require resync before resuming because of action order breaking ");
-            for (uint y = 0; y < lostInputs; y++)
-            {
-                inputPayloadRBuffer.Write(latestInput); 
-            }
-            i = PlayerNet.PayloadTransmiotorRBufferSize;
-        }
-        while (i > 0)
-        {
-            i--;
-            //Debug.Log(((transmitorHead - i) + PlayerNet.PayloadTransmiotorRBufferSize) % PlayerNet.PayloadTransmiotorRBufferSize);
-            InputPayload inputs = inputPayloadTransmitor[((transmitorHead - i) + PlayerNet.PayloadTransmiotorRBufferSize) % PlayerNet.PayloadTransmiotorRBufferSize];
-            inputPayloadRBuffer.Write(inputs);
-            //anteriorConfigurationActionQueue.Enqueue(inputs);
-            //if (inputPayloadRBuffer.Read(0).action1 == Action.Push) Debug.Log("push recived at " + Time.realtimeSinceStartup);
-        }
-        tickDelay += (short)(latestInputsRecivedTick -tick);
         latestInputsRecivedTick = tick;
     }
 

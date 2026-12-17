@@ -113,28 +113,30 @@ public class Player : MonoBehaviour
     {
         //if (ServerManagerNet.tick == 100) ArmJumping(Vector2.down);
 
-        activeInputPayload.tick = ServerManagerNet.tick;
+        activeInputPayload.tick = ServerManagerNet.tick + ServerManagerNet.forcedInputDelay;
 
         if(rollDirection !=0)
             RegisterAction(Action.Roll, new Vector2(rollDirection, 0));
 
         playerNet.ProcessInputPayload(activeInputPayload);
 
-
-
-        GameSyncManager.DEBUGreconciliating = true;
-        serverManagerNet.Reconciliation();
-        GameSyncManager.DEBUGreconciliating = false;
-
         if (actionNumThisFrame > 2)
         {
             Debug.LogWarning("more tow action this frame");
         }
 
+
+        GameSyncManager.DEBUGreconciliating = true;
+        ///serverManagerNet.Reconciliation();
+        bool syncingTick = serverManagerNet.ServerCheckUp();
+        GameSyncManager.DEBUGreconciliating = false;
+
+
         foreach (var player in GameSyncManager.Players)
         {
-            player.Tick(player.tickDelay);
-            player.tickDelay = (short)Mathf.Min(player.tickDelay+1,0);
+            ////player.Tick((short)(player.tickDelay - ServerManagerNet.forcedInputDelay));
+            ////player.tickDelay = (short)Mathf.Min(player.tickDelay+1,0);
+            player.Tick((short)Mathf.Min((short)(ServerManagerNet.tick - player.latestInputsRecivedTick), 0));
         }
 
         GameSyncManager.gameManager.Tick(0);
@@ -174,6 +176,8 @@ public class Player : MonoBehaviour
         //    pistonAngle = Pistonjoint.angle,
         //    pistonPushArmed = playerNet.pistonPushArmed == 1 ? true : false,
         //});
+
+        if(syncingTick)serverManagerNet.CopyServerAndSave();
 
         ServerManagerNet.tick++;
         activeInputPayload.Clear();

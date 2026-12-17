@@ -24,9 +24,12 @@ public class ServerManager : MonoBehaviour
     [HideInInspector]
     public StatePayload[] statePayloads = new StatePayload[4];
 
+    [HideInInspector]
+    public bool[] clientJumpOrderFlags = new bool[8];
+
     private ServerManagerNet serverManagerNet;
 
-    private uint maximumTickGap = 60;
+    private uint maximumTickGap = 30;
 
     private ushort CyclingRigidbodyStateCycleIdx;
 
@@ -47,7 +50,7 @@ public class ServerManager : MonoBehaviour
     void FixedUpdate()
     {
         uint oldestCommonPayloadTick = 67676767;
-        uint earlyestPayloadTick = 0;
+        uint leadingPayloadTick = 0;
 
         if (GameSyncManager.Players.Count < 1)
         {
@@ -55,12 +58,52 @@ public class ServerManager : MonoBehaviour
             return;
         }
 
-        for (int i = 0; i < GameSyncManager.Players.Count; i++)
         {
-            var payload = GameSyncManager.Players[i].inputPayloadRBuffer.Read(0);
-            oldestCommonPayloadTick = oldestCommonPayloadTick > payload.tick ? payload.tick : oldestCommonPayloadTick;
-            earlyestPayloadTick = payload.tick > earlyestPayloadTick ? payload.tick : earlyestPayloadTick;
+            int leadingPayloadTickEstimatedPlayerTickLatency =  0;
+            for (int i = 0; i < GameSyncManager.Players.Count; i++)
+            {
+                var payload = GameSyncManager.Players[i].inputPayloadRBuffer.Read(0);
+                oldestCommonPayloadTick = oldestCommonPayloadTick > payload.tick ? payload.tick : oldestCommonPayloadTick;
+                leadingPayloadTick = payload.tick > leadingPayloadTick ? payload.tick : leadingPayloadTick;
+                if(leadingPayloadTick == payload.tick)
+                {
+                    int estimatedPlayerLatencyTick = Mathf.RoundToInt((NetworkManager.Singleton.NetworkConfig.NetworkTransport.GetCurrentRtt(GameSyncManager.Players[i].OwnerClientId) * 0.001f) * 60 * 0.5f);
+                    leadingPayloadTickEstimatedPlayerTickLatency = leadingPayloadTickEstimatedPlayerTickLatency > estimatedPlayerLatencyTick ? estimatedPlayerLatencyTick : leadingPayloadTickEstimatedPlayerTickLatency;
+                }
+
+            }
+            /*
+             * Check if the player instance's Tick is trailling behind the leading one on the server and if so jump frames
+             */
+            for (int i = 0; i < GameSyncManager.Players.Count; i++)
+            {
+
+                int estimatedPlayerLatencyTick = Mathf.RoundToInt((NetworkManager.Singleton.NetworkConfig.NetworkTransport.GetCurrentRtt(GameSyncManager.Players[i].OwnerClientId) * 0.001f) * 60 * 0.5f);
+
+                var playerTick = GameSyncManager.Players[i].inputPayloadRBuffer.Read(0).tick;
+
+                /*
+                 * Check if the player instance's Tick is trailling behind the leading one on the server and if so jump frames
+                 */
+                int tickDiscrepency = (int)((leadingPayloadTick + leadingPayloadTickEstimatedPlayerTickLatency) - (playerTick + estimatedPlayerLatencyTick));
+
+                //Debug.Log(clientJumpOrderFlags[i]);
+
+                if (tickDiscrepency>0 && clientJumpOrderFlags[i] == true)
+                {
+                    clientJumpOrderFlags[i] = false;
+                    Debug.Log(tickDiscrepency);
+                    var clientTarget = new ClientRpcParams { Send = new ClientRpcSendParams { TargetClientIds = new[] { GameSyncManager.Players[i].OwnerClientId } } };
+                    serverManagerNet.ClientTickJumpOrderClientRpc(tickDiscrepency, GameSyncManager.Players[i].OwnerClientId, clientTarget);
+
+                }
+
+
+
+            }
         }
+   
+
 
         /* 
          * prevent simulation being stalled by a user with bad connection
@@ -69,15 +112,15 @@ public class ServerManager : MonoBehaviour
          */
         /// -> ADVANCE THE SIMULTATION OF THE TRAILLING PLAYER TO NOT INDER ON OTHERS ?
         {
-            if ((earlyestPayloadTick - oldestCommonPayloadTick) > maximumTickGap)
+            if ((leadingPayloadTick - oldestCommonPayloadTick) > maximumTickGap)
             {
-                Debug.Log("qsdqsdaara");
-                oldestCommonPayloadTick = earlyestPayloadTick - maximumTickGap;
+                Debug.Log("qsdqsdaara    " + (leadingPayloadTick - oldestCommonPayloadTick));
+                oldestCommonPayloadTick = leadingPayloadTick - maximumTickGap;
             }
             for (int i = 0; i < GameSyncManager.Players.Count; i++)
             {
                 var payload = GameSyncManager.Players[i].inputPayloadRBuffer;
-                if (payload.Read(0).tick <= (short)(earlyestPayloadTick - maximumTickGap))
+                if (payload.Read(0).tick <= (short)(leadingPayloadTick - maximumTickGap))
                 {
                     Debug.Log("Inputs dropped at PLAYER " + i);
                     var newInputPayloadHead = new InputPayload { tick = payload.Read(0).tick };

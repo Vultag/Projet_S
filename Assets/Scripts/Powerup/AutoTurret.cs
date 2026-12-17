@@ -22,17 +22,17 @@ public class AutoTurret : MonoBehaviour,PowerUpInterface
 
     public void PowerUpAction1(Vector2 delta)
     {
-        throw new System.NotImplementedException();
+
     }
 
     public void PowerUpAction2(Vector2 delta)
     {
-        throw new System.NotImplementedException();
+
     }
 
     public void PowerUpAim(Vector2 dir)
     {
-        throw new System.NotImplementedException();
+
     }
 
 

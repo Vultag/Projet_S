@@ -142,7 +142,6 @@ MonoBehaviour:
   spike_shape: {fileID: 553398609198198052}
   spike_joint_handle: 0
   player: {fileID: 0}
-  team: 0
 --- !u!1 &3435194079052499275
 GameObject:
   m_ObjectHideFlags: 0
@@ -764,3 +763,4 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::HarmfullSurface
   damage: 30
+  knockback: 1

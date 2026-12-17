@@ -71,24 +71,27 @@ public class Grapling : MonoBehaviour, PowerUpInterface
         transform.rotation = Quaternion.Euler(0f, 0f, angle);
     }
 
-    /// SHOOT
+    /// DETATCH
     public void PowerUpAction1(Vector2 delta)
     {
-        if(player.mechanicalState.energy >= 15f)
+        ///
+        //if (delta.y == 0) return;
+        hook.Disable();
+        player.mechanicalState.PowerUpsStates = (byte)(player.mechanicalState.PowerUpsStates & ~(1 << (byte)delta.x));
+        player.syncedUIstatesBitmask &= ~(1u << (int)(delta.x + 8));
+    }
+
+    /// SHOOT
+    public void PowerUpAction2(Vector2 delta)
+    {
+
+        if (player.mechanicalState.energy >= 15f)
         {
             hook.gameObject.SetActive(true);
             hook.Shoot(delta);
             player.mechanicalState.energy -= 15f;
             player.mechanicalState.PowerUpsStates = (byte)(player.mechanicalState.PowerUpsStates | (1 << player.mechanicalState.selectedPowerUpIdx));
         }
-    }
-
-    /// DETATCH
-    public void PowerUpAction2(Vector2 delta)
-    {
-        hook.Disable();
-        player.mechanicalState.PowerUpsStates = (byte)(player.mechanicalState.PowerUpsStates & ~(1 << (byte)delta.x));
-        player.syncedUIstatesBitmask &= ~(1u << (int)(delta.x+8));
     }
 
     public void Tick(bool OnOrOff)

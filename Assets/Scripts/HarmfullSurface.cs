@@ -5,6 +5,9 @@ public class HarmfullSurface : MonoBehaviour,IRapierCollisionListener
     [SerializeField]
     float damage;
 
+    [SerializeField]
+    float knockback;
+
     public void OnRapierCollisionEnter(ulong HandleBodyEntering, Vector2 normal)
     {
         if (GameSyncManager.damageableDatabase.TryGet(HandleBodyEntering, out IDamageable damageable))
@@ -12,8 +15,8 @@ public class HarmfullSurface : MonoBehaviour,IRapierCollisionListener
             RapierWorld.body_add_force(
                   RapierWorld.world,
                   ((PlayerNet)damageable).PlayerBody.entityHandle,
-                  normal.x * 1000 * 1.1f,
-                  normal.y * 1000 * 1.1f,
+                  normal.x * 1000 * knockback,
+                  normal.y * 1000 * knockback,
                   0
               );
 

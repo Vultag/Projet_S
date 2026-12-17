@@ -18,12 +18,13 @@ public class Rope : MonoBehaviour
 
     void Update()
     {
-        Vector3 localPosStart = transform.InverseTransformPoint(ropeStartObj.transform.position);
+        Vector3 localPosStart = transform.InverseTransformPoint(ropeEndObj.transform.position);
         Vector3 localPosEnd = transform.InverseTransformPoint(ropeEndObj.transform.position);
         Vector3 startPos0 = ropeSprite.spline.GetPosition(0);
         Vector3 startPos1 = ropeSprite.spline.GetPosition(0);
         if (ropeStartObj!=null)
         {
+            localPosStart = transform.InverseTransformPoint(ropeStartObj.transform.position);
             if ((localPosEnd - startPos1).sqrMagnitude > 0.0001f)
             {
                 ropeSprite.spline.SetPosition(1, localPosEnd);

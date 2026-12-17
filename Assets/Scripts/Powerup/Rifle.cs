@@ -22,7 +22,7 @@ public class Rifle : MonoBehaviour, PowerUpInterface
 
     public void PowerUpAction1(Vector2 delta)
     {
-        if (shootCooldown <= 0 & player.weaponsAmmo[equipmentIdx]>0)
+        if (shootCooldown <= 0)// & player.weaponsAmmo[equipmentIdx]>0)
         {
             var playerBodyState = RapierWorld.body_get_state(RapierWorld.world, player.PlayerBody.entityHandle);
             Bullet bullet = (Bullet)bulletPool.Pull();

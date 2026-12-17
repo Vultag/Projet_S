@@ -552,7 +552,7 @@ internal static class RapierWorld
             foreach (var l in entityA.col_listener)
                 l.OnRapierCollisionEnter(CollisionEvents[i].EntityB, new Vector2(CollisionEvents[i].normalX, CollisionEvents[i].normalY));
             foreach (var l in entityB.col_listener)
-                l.OnRapierCollisionEnter(CollisionEvents[i].EntityA, new Vector2(CollisionEvents[i].normalX, CollisionEvents[i].normalY));
+                l.OnRapierCollisionEnter(CollisionEvents[i].EntityA, new Vector2(-CollisionEvents[i].normalX, -CollisionEvents[i].normalY));
 
         }
         for (int i = 0; i < trig_event_lenght; i++)

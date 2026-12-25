@@ -113,6 +113,7 @@ public class StickyFoam : MonoBehaviour, PowerUpInterface,IRapierTriggerListener
 
     public void OnRapierTriggerExit(GameObject EntityExiting, ulong EntityExitingID)
     {
-        throw new System.NotImplementedException();
+
+
     }
 }

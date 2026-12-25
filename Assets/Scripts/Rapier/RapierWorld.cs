@@ -19,8 +19,7 @@ public struct ColTrigEvent
     public ulong EntityB;
     public float normalX;
     public float normalY;
-    /// later enter/exit...
-    //public byte type;
+    public bool type; // enter/exit
 }
 public struct UpdtatesCount
 {
@@ -91,7 +90,7 @@ internal static class RapierWorld
         ///TeamD
         CollisionLayer.TeamA | CollisionLayer.TeamB | CollisionLayer.TeamC,
         ///Item
-        CollisionLayer.Player|  CollisionLayer.PlayerAccessories,
+        CollisionLayer.Player,
         0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
     };
 
@@ -536,23 +535,23 @@ internal static class RapierWorld
         var trig_event_lenght = UpdateNum.trigger_event_count.ToUInt32();
         //Debug.Log(transUpdateNum);
 
-        //for (int i = 0; i < trans_lenght; i++)
-        //{
-        //    if(!RapierWorld.unityToRapierEntityMap.TryGetValue(TransformUpdates[i].EntityId, out var body))Debug.Log("couldnt get body " + TransformUpdates[i].EntityId);
-        //    body.Transform.position = new Vector3(TransformUpdates[i].Position.x, TransformUpdates[i].Position.y, 0);
-        //    body.Transform.rotation = quaternion.RotateZ(TransformUpdates[i].Rotation);
-        //}
 
         for (int i = 0; i < col_event_lenght; i++)
         {
-
-            GameSyncManager.rapierToUnityDatabase.TryGet(CollisionEvents[i].EntityA,out var entityA);
+            GameSyncManager.rapierToUnityDatabase.TryGet(CollisionEvents[i].EntityA, out var entityA);
             GameSyncManager.rapierToUnityDatabase.TryGet(CollisionEvents[i].EntityB, out var entityB);
 
-            foreach (var l in entityA.col_listener)
-                l.OnRapierCollisionEnter(CollisionEvents[i].EntityB, new Vector2(CollisionEvents[i].normalX, CollisionEvents[i].normalY));
-            foreach (var l in entityB.col_listener)
-                l.OnRapierCollisionEnter(CollisionEvents[i].EntityA, new Vector2(-CollisionEvents[i].normalX, -CollisionEvents[i].normalY));
+            if (CollisionEvents[i].type == true)
+            {
+                foreach (var l in entityA.col_listener)
+                    l.OnRapierCollisionEnter(CollisionEvents[i].EntityB, new Vector2(CollisionEvents[i].normalX, CollisionEvents[i].normalY));
+                foreach (var l in entityB.col_listener)
+                    l.OnRapierCollisionEnter(CollisionEvents[i].EntityA, new Vector2(-CollisionEvents[i].normalX, -CollisionEvents[i].normalY));
+            }
+            else
+            {
+                // collision exit
+            }
 
         }
         for (int i = 0; i < trig_event_lenght; i++)
@@ -560,16 +559,20 @@ internal static class RapierWorld
             GameSyncManager.rapierToUnityDatabase.TryGet(TiggerEvents[i].EntityA, out var entityA);
             GameSyncManager.rapierToUnityDatabase.TryGet(TiggerEvents[i].EntityB, out var entityB);
 
-
-            foreach (var l in entityA.trig_listener)
+            if (TiggerEvents[i].type == true)
             {
-                l.OnRapierTriggerEnter(entityB.GameObject, TiggerEvents[i].EntityB);
-                //Debug.Log(entityB.GameObject);
+                foreach (var l in entityA.trig_listener)
+                {
+                    l.OnRapierTriggerEnter(entityB.GameObject, TiggerEvents[i].EntityB);
+                }
             }
-            //foreach (var l in entityB.trig_listener)
-            //{
-            //    Debug.Log(entityA.GameObject);
-            //}
+            else
+            {
+                foreach (var l in entityA.trig_listener)
+                {
+                    l.OnRapierTriggerExit(entityB.GameObject, TiggerEvents[i].EntityB);
+                }
+            }
         }
     }
 

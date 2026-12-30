@@ -581,6 +581,7 @@ GameObject:
   - component: {fileID: 8821486969563264123}
   - component: {fileID: 9149770807525810715}
   - component: {fileID: 6606335824929717548}
+  - component: {fileID: 3751497422950152450}
   m_Layer: 0
   m_Name: Player
   m_TagString: Untagged
@@ -658,7 +659,7 @@ MonoBehaviour:
   - {fileID: 0}
   weaponsAmmo: 0000000000000000000000000000000000000000000000000000000000000000
   latestInputsRecivedTick: 0
-  tickDelay: 0
+  latestInputsConfirmedTick: 0
   syncedUIstatesBitmask: 0
 --- !u!114 &6606335824929717548
 MonoBehaviour:
@@ -682,3 +683,16 @@ MonoBehaviour:
   actionNumThisFrame: 0
   rollDirection: 0
   hookGB: {fileID: 0}
+--- !u!114 &3751497422950152450
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5832808260270493919}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9b545769ec527de4fa4af4061e0f4e1a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerInitializer
+  dataRecived: 0

@@ -15,6 +15,7 @@ public class GameManager : MonoBehaviour
         var poolManagerInstance =  gameObject.AddComponent<PoolManager>();
         //pendingRemoval = new Queue<ISyncronizable>(4);
         GameSyncManager.poolManager = poolManagerInstance;   
+
     }
 
     public void Tick(short relativeTick)

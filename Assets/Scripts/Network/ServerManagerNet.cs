@@ -20,12 +20,14 @@ public struct rigidbodyState : INetworkSerializable
 
 public struct PlayerInitialisationData : INetworkSerializable
 {
+    public int playerIdx;
     public Color playerColor;
     public CollisionLayer playerTeam;
 
     public void NetworkSerialize<T>(BufferSerializer<T> s)
      where T : IReaderWriter
     {
+        s.SerializeValue(ref playerIdx);
         s.SerializeValue(ref playerColor);
         s.SerializeValue(ref playerTeam);
     }
@@ -149,18 +151,74 @@ public class ServerManagerNet : NetworkBehaviour
         GameSyncManager.Players[localPlayerIdx].TransmitInputs(ref inputPayloadTransmitor, transmitorHead, tick);
     }
 
+
+    [Rpc(SendTo.Server, Delivery = RpcDelivery.Reliable, InvokePermission = RpcInvokePermission.Everyone)]
+    public void RequestPlayerInitializationDataRpc(ulong playerID,ulong fromClientID)
+    {
+        var playerIdx = 0;
+        for (int i = 0; i < serverManager.targetClientIds.Count; i++)
+        {
+            if(serverManager.targetClientIds[i] == playerID)
+            {
+                playerIdx = i;
+                break;
+            }
+        }
+
+        SendPlayerInitialisationDataClientRpc(
+                playersInitialisationData[playerIdx],
+                new StatePayload
+                {
+                    tick = ServerManagerNet.tick,
+                    playerMechanicsState = MechanicsState.Default(),
+                },
+                playerID,
+                new ClientRpcParams { Send = new ClientRpcSendParams { TargetClientIds = new ulong[] { fromClientID } } }
+            );
+    }
+
+    [ClientRpc(Delivery = RpcDelivery.Reliable)]
+    public void SendPlayerInitialisationDataClientRpc(PlayerInitialisationData playerInitialisationData, StatePayload statePayload, ulong clientID, ClientRpcParams rpcParams)
+    {
+        PlayerInitializer playerInitialize = null;
+
+        foreach (NetworkObject obj in NetworkManager.Singleton.SpawnManager.SpawnedObjectsList)
+        {
+            if (obj.IsPlayerObject && obj.OwnerClientId == clientID)
+                playerInitialize = obj.GetComponent<PlayerInitializer>();
+        }
+
+
+        playerInitialize.initialisationData = playerInitialisationData;
+        playerInitialize.statePayload = statePayload;
+
+        playerInitialize.InitializePlayer(playerInitialisationData,statePayload);
+
+    }
+
+
     [ClientRpc(Delivery = RpcDelivery.Reliable)]
     public void playerJoinClientRpc(PlayerInitialisationData playerInitialisationData, StatePayload statePayload, ulong newClientID, ClientRpcParams rpcParams)
     {
         //GameObject newPlayer = Instantiate(PlayerPrefab);
         //Debug.Log("azeaze");
 
+        Debug.Log("start");
+
         //NetworkObject networkObject = newPlayer.GetComponent<NetworkObject>();
         //networkObject.SpawnAsPlayerObject(newClientID);
         //networkObject.NetworkShow(newClientID);
 
-        NetworkManager.Singleton.ConnectedClients.TryGetValue(newClientID, out var newPlayerNetwork);
-        var newPlayer = newPlayerNetwork.PlayerObject.GetComponent<PlayerNet>();
+        //NetworkManager.Singleton.ConnectedClients.TryGetValue(newClientID, out var newPlayerNetwork);
+
+        if(NetworkManager.Singleton.SpawnManager.GetPlayerNetworkObject(newClientID) == null)
+        {
+            Debug.Log(newClientID);
+        }
+        
+
+        var newPlayer = NetworkManager.Singleton.SpawnManager.GetPlayerNetworkObject(newClientID).GetComponent<PlayerNet>();
+
         newPlayer.playerIcon.color = playerInitialisationData.playerColor;
         newPlayer.team = playerInitialisationData.playerTeam;
         newPlayer.latestServerStatePayload = statePayload;

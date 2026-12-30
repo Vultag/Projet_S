@@ -107,6 +107,7 @@ public class Player : MonoBehaviour
         // RapierWorld.PhysicsStep(1/60f);
 
 
+
     }
 
     private void FixedUpdate()

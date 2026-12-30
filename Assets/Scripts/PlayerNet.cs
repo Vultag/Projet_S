@@ -224,7 +224,6 @@ public class PlayerNet : NetworkBehaviour, IDamageable
     [HideInInspector]
     public MechanicsState latestSyncedMechanicsStatePayload;
 
-
     //[HideInInspector]
     //public NetworkVariable<PowerUps> activePowerup =
     //   new NetworkVariable<PowerUps>(

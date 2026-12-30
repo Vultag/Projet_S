@@ -35,6 +35,13 @@ public class ServerManager : MonoBehaviour
 
     private void Awake()
     {
+        if(!NetworkManager.Singleton.IsServer)
+        {
+            Destroy(this.GetComponent<ServerManager>());
+            return;
+        }
+
+
         serverManagerNet = this.GetComponent<ServerManagerNet>();
         for (int i = 0; i < statePayloads.Length; i++)
         {
@@ -46,6 +53,14 @@ public class ServerManager : MonoBehaviour
         }
     }
 
+    private void Start()
+    {
+        foreach (var clientId in NetworkManager.Singleton.ConnectedClientsIds)
+        {
+            playerJoin(clientId);
+        }
+    }
+
 
     void FixedUpdate()
     {
@@ -54,7 +69,6 @@ public class ServerManager : MonoBehaviour
 
         if (GameSyncManager.Players.Count < 1)
         {
-            Debug.LogError(GameSyncManager.Players.Count);
             return;
         }
 
@@ -92,7 +106,7 @@ public class ServerManager : MonoBehaviour
                 if (tickDiscrepency>0 && clientJumpOrderFlags[i] == true)
                 {
                     clientJumpOrderFlags[i] = false;
-                    Debug.Log(tickDiscrepency);
+                    Debug.Log("jump order : "+tickDiscrepency);
                     var clientTarget = new ClientRpcParams { Send = new ClientRpcSendParams { TargetClientIds = new[] { GameSyncManager.Players[i].OwnerClientId } } };
                     serverManagerNet.ClientTickJumpOrderClientRpc(tickDiscrepency, GameSyncManager.Players[i].OwnerClientId, clientTarget);
 
@@ -214,7 +228,7 @@ public class ServerManager : MonoBehaviour
         Vector3 newPlayerSpawnPos = Vector3.zero;
         Vector2 startForceDir = Vector2.zero;
 
-        switch (GameSyncManager.Players.Count)
+        switch (targetClientIds.Count)
         {
             case 0:
                 newPlayerColor = Color.red;
@@ -258,25 +272,29 @@ public class ServerManager : MonoBehaviour
         newPlayerNet.playerIcon.color = newPlayerColor;
         newPlayerNet.team = newPlayerTeam;
 
+        var newPlyerIdx = targetClientIds.Count;
+
         serverManagerNet.playersInitialisationData.Add(new PlayerInitialisationData
         {
+            playerIdx = newPlyerIdx,
             playerColor = newPlayerNet.playerIcon.color,
             playerTeam = newPlayerNet.team
         });
 
         /// Join rpc to new client for every other connected player
-        var newClientTarget = new ClientRpcParams{ Send = new ClientRpcSendParams { TargetClientIds = new[] { newClientId } } };
-        for (int i = 0; i < targetClientIds.Count; i++)
-        {
-            serverManagerNet.playerJoinClientRpc(
-                serverManagerNet.playersInitialisationData[i],
-                statePayloads[i],
-                targetClientIds[i],
-                newClientTarget
-                );
-        }
+        ////var newClientTarget = new ClientRpcParams{ Send = new ClientRpcSendParams { TargetClientIds = new[] { newClientId } } };
+        ////for (int i = 0; i < targetClientIds.Count; i++)
+        ////{
+        ////    serverManagerNet.playerJoinClientRpc(
+        ////        serverManagerNet.playersInitialisationData[i],
+        ////        statePayloads[i],
+        ////        targetClientIds[i],
+        ////        newClientTarget
+        ////        );
+        ////}
+        ///
+
         targetClientIds.Add(newClientId);
-        var newPlyerIdx = targetClientIds.Count-1;
 
         newPlayerNet.inputPayloadRBuffer = new RingBuffer<InputPayload>(PlayerNet.PayloadRBufferSize);
         newPlayerNet.inputPayloadRBuffer.SlideHead(-1);
@@ -300,15 +318,17 @@ public class ServerManager : MonoBehaviour
 
         newPlayerNet.enabled = true;
 
-        serverManagerNet.playerJoinClientRpc(
-            serverManagerNet.playersInitialisationData[newPlyerIdx],
-            new StatePayload {
-                tick = ServerManagerNet.tick ,
-                playerMechanicsState = MechanicsState.Default(),
-            },
-            newPlayerNet.OwnerClientId, 
-            new ClientRpcParams { Send = new ClientRpcSendParams { TargetClientIds = targetClientIds } }
-            );
+        ////serverManagerNet.playerJoinClientRpc(
+        ////    serverManagerNet.playersInitialisationData[newPlyerIdx],
+        ////    new StatePayload
+        ////    {
+        ////        tick = ServerManagerNet.tick,
+        ////        playerMechanicsState = MechanicsState.Default(),
+        ////    },
+        ////    playerNet.OwnerClientId,
+        ////    new ClientRpcParams { Send = new ClientRpcSendParams { TargetClientIds = targetClientIds } }
+        ////    );
+
 
 
         Camera.main.GetComponent<TrackPlayer>().PlayerGB = newPlayer.gameObject;

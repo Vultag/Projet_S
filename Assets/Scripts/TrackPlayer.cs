@@ -7,6 +7,7 @@ public class TrackPlayer : MonoBehaviour
 
     void Update()
     {
+        if (PlayerGB == null) return;
         var playerPos = PlayerGB.transform.position;
         Camera.main.transform.position = new Vector3(playerPos.x, playerPos.y, Camera.main.transform.position.z);
     }

@@ -195,7 +195,7 @@ public class PlayerNet : NetworkBehaviour, IDamageable
     //public PowerUp activePowerUp;
 
     [HideInInspector]
-    public PowerUp[] equipedPowerUpMap = new PowerUp[8];
+    public PowerUp[] equipedPowerUpMap;
     ////[HideInInspector]
     ////public Dictionary<PowerUp,int> equipedPowerUpSlotMap = new Dictionary<PowerUp, int>(8);
     [HideInInspector]
@@ -258,14 +258,14 @@ public class PlayerNet : NetworkBehaviour, IDamageable
         //Debug.Log("initiate at tick "+ ServerManagerNet.tick + team);
 
         /// TEMP -> SETUP IN MENU
-        equipedPowerUpMap[0] = PowerUp.GraplinHook;
-        equipedPowerUpMap[1] = PowerUp.Propeller;
-        equipedPowerUpMap[2] = PowerUp.StickyFoam;
-        equipedPowerUpMap[3] = PowerUp.AntiGravityModule;
-        equipedPowerUpMap[4] = PowerUp.Rifle;
-        equipedPowerUpMap[5] = PowerUp.AutoTurret;
-        equipedPowerUpMap[6] = PowerUp.GrenadeLauncher;
-        equipedPowerUpMap[7] = PowerUp.Flail;
+        ////equipedPowerUpMap[0] = PowerUp.GraplinHook;
+        ////equipedPowerUpMap[1] = PowerUp.Propeller;
+        ////equipedPowerUpMap[2] = PowerUp.StickyFoam;
+        ////equipedPowerUpMap[3] = PowerUp.AntiGravityModule;
+        ////equipedPowerUpMap[4] = PowerUp.Rifle;
+        ////equipedPowerUpMap[5] = PowerUp.AutoTurret;
+        ////equipedPowerUpMap[6] = PowerUp.GrenadeLauncher;
+        ////equipedPowerUpMap[7] = PowerUp.Flail;
 
         powerUps = new PowerUpInterface[8];
         powerUpsGB = new GameObject[8];
@@ -642,10 +642,10 @@ public class PlayerNet : NetworkBehaviour, IDamageable
             ////    powerUps[mechanicalState.selectedPowerUpIdx].PowerUpAction2(delta);
             ////    break;
             case Action.PowerUpPassifAction1:
-                powerUps[(int)delta.x].PowerUpAction1(Vector2.zero);
+                powerUps[(int)delta.x].PowerUpAction1(delta);
                 break;
             case Action.PowerUpPassifAction2:
-                powerUps[(int)delta.x].PowerUpAction2(Vector2.zero);
+                powerUps[(int)delta.x].PowerUpAction2(delta);
                 break;
         }
 

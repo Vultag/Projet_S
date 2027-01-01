@@ -66,4 +66,13 @@ public class Database<T>
         */
         dictionaryVersion = ROLLBACKdictionaryVersion;
     }
+
+    public void Clear()
+    {
+        dictionary = null;   
+        ROLLBACKdictionary = null;
+        dictionaryVersion = 0;
+        ROLLBACKdictionaryVersion = 0;
+    }
+
 }

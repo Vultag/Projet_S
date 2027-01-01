@@ -11,7 +11,8 @@ public class PowerUpUiLink : MonoBehaviour
     }
     private void OnDisable()
     {
-        UIobject.SetActive(false);
+        if(UIobject != null)
+            UIobject.SetActive(false);
     }
 
 }

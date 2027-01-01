@@ -114,6 +114,8 @@ public class Player : MonoBehaviour
     {
         //if (ServerManagerNet.tick == 100) ArmJumping(Vector2.down);
 
+        if (GameSyncManager.PAUSED) return;
+
         activeInputPayload.tick = ServerManagerNet.tick + ServerManagerNet.forcedInputDelay;
 
         if(rollDirection !=0)
@@ -142,7 +144,7 @@ public class Player : MonoBehaviour
 
         GameSyncManager.gameManager.Tick(0);
 
-        RapierWorld.PhysicsStep(PlayerNet.gameFixedDeltaTime);
+        RapierWorldManager.RapierWorldInstance.PhysicsStep(PlayerNet.gameFixedDeltaTime);
 
 
         /// Debug purpose for now

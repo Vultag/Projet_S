@@ -5,6 +5,7 @@ using Unity.Netcode;
 using Unity.Netcode.Transports.UTP;
 using Unity.VisualScripting;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using UnityEngine.Windows;
 
 public class PlayerRigidbodyStates
@@ -29,6 +30,9 @@ public class ServerManager : MonoBehaviour
 
     private ServerManagerNet serverManagerNet;
 
+    [HideInInspector]
+    public ServerGameData serverGameData;
+
     private uint maximumTickGap = 30;
 
     private ushort CyclingRigidbodyStateCycleIdx;
@@ -51,6 +55,8 @@ public class ServerManager : MonoBehaviour
                 playerMechanicsState = MechanicsState.Default(),
             };
         }
+        serverGameData = FindFirstObjectByType<ServerGameData>(FindObjectsInactive.Include).GetComponent<ServerGameData>();
+
     }
 
     private void Start()
@@ -59,6 +65,12 @@ public class ServerManager : MonoBehaviour
         {
             playerJoin(clientId);
         }
+        NetworkManager.Singleton.OnClientDisconnectCallback += PlayerQuit;
+    }
+
+    private void OnDestroy()
+    {
+        NetworkManager.Singleton.OnClientDisconnectCallback -= PlayerQuit;
     }
 
 
@@ -67,10 +79,21 @@ public class ServerManager : MonoBehaviour
         uint oldestCommonPayloadTick = 67676767;
         uint leadingPayloadTick = 0;
 
-        if (GameSyncManager.Players.Count < 1)
+
+        if (GameSyncManager.PAUSED)
         {
+            if(GameSyncManager.Players.Count < 1)
+            {
+                Debug.Log("server map empty -> quit");
+                GameSyncManager.ClearGameData();
+                Destroy(serverGameData.gameObject);
+                RapierWorldManager.DestroyWorld();
+                SceneManager.LoadScene("MainMenu", LoadSceneMode.Single);
+                Destroy(this);
+            }
             return;
         }
+        if (GameSyncManager.Players.Count < 1)return;
 
         {
             int leadingPayloadTickEstimatedPlayerTickLatency =  0;
@@ -166,7 +189,7 @@ public class ServerManager : MonoBehaviour
             }
             GameSyncManager.gameManager.Tick(0);
 
-            RapierWorld.PhysicsStep(PlayerNet.gameFixedDeltaTime);
+            RapierWorldManager.RapierWorldInstance.PhysicsStep(PlayerNet.gameFixedDeltaTime);
             ServerManagerNet.tick++;
         }
 
@@ -269,10 +292,11 @@ public class ServerManager : MonoBehaviour
         newPlayer.GetComponent<NetworkObject>()
               .SpawnAsPlayerObject(newClientId);
 
+        var newPlyerIdx = targetClientIds.Count;
         newPlayerNet.playerIcon.color = newPlayerColor;
         newPlayerNet.team = newPlayerTeam;
+        newPlayerNet.equipedPowerUpMap = serverGameData.menuEquipedPowerUpMaps[newPlyerIdx];
 
-        var newPlyerIdx = targetClientIds.Count;
 
         serverManagerNet.playersInitialisationData.Add(new PlayerInitialisationData
         {
@@ -337,4 +361,27 @@ public class ServerManager : MonoBehaviour
         //Debug.Log("spawn at  " + ServerManagerNet.tick);
 
     }
+
+    public void CompleteGame(bool leftOrRightTeamWin)
+    {
+        var teamWin = leftOrRightTeamWin ? "RIGHT TEAM WINS" : "LEFT TEAM WINS";
+        Debug.Log(teamWin);
+        GameSyncManager.PAUSED = true;
+        serverManagerNet.GameCompletionClientRpc(leftOrRightTeamWin);
+    }
+
+    public void PlayerQuit(ulong cliendId)
+    {
+        PlayerNet playerToRemove = null;
+        foreach (var playerNet in GameSyncManager.Players)
+        {
+            if (playerNet.OwnerClientId == cliendId)
+            {
+                playerToRemove = playerNet;
+                break;
+            }
+        }
+        GameSyncManager.Players.Remove(playerToRemove);
+    }
+
 }

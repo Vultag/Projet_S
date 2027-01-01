@@ -8,24 +8,38 @@ public class RapierWorldManager : MonoBehaviour
 {
     //IntPtr rapierWorldPtr;
 
+    public static RapierWorld RapierWorldInstance;
 
     private void Awake()
     {
         Physics2D.simulationMode = SimulationMode2D.Script;
-        RapierWorld.Create_world();
+        RapierWorldInstance = new RapierWorld();
+        Debug.Log("create world");
+        RapierWorldInstance.Create_world();
 
     }
     private void FixedUpdate()
     {
-        RapierWorld.UpdateTransforms();
+        if(RapierWorldInstance!= null)
+            RapierWorldInstance.UpdateTransforms();
 
     }
 
 
     private void OnDisable()
     {
-        RapierWorld.Destory_world();
+        DestroyWorld();
     }
+
+    public static void DestroyWorld()
+    {
+        if (RapierWorldInstance != null)
+        {
+            RapierWorldInstance.Destory_world();
+            RapierWorldInstance = null;
+        }
+    }
+
 
 
 }

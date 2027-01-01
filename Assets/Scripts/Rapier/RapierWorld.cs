@@ -68,7 +68,7 @@ public enum CollisionLayer
     TeamD = (1 << 7),
     Item = (1 << 8),
 }
-internal static class RapierWorld
+public class RapierWorld
 {
     // Precomputed collision masks
     private static readonly CollisionLayer[] CollisionMasks = new CollisionLayer[32]
@@ -96,33 +96,29 @@ internal static class RapierWorld
 
     static public IntPtr world;
 
-    public static readonly uint[] LayerFilters = new uint[32];
+    ////public static readonly uint[] LayerFilters = new uint[32];
 
-    public static ulong[] handleQueryCollector = new ulong[32];
+    public ulong[] handleQueryCollector = new ulong[32];
 
-    //static public RapierToUnityDatabase unityToRapierEntityMap = new();
-    //static private Dictionary<ulong, EntityData> unityToRapierEntityMapROLLBACK = new(512);
-    //static private int unityToRapierEntityMapVersion = 0;
 
-    static NativeArray<TransformUpdate> TransformUpdates;
-    static UInt32 trans_lenght;
-    static NativeArray<ColTrigEvent> CollisionEvents;
-    static NativeArray<ColTrigEvent> TiggerEvents;
+    NativeArray<TransformUpdate> TransformUpdates;
+    UInt32 trans_lenght;
+    NativeArray<ColTrigEvent> CollisionEvents;
+    NativeArray<ColTrigEvent> TiggerEvents;
 
-    static Queue<ApplyForceCommand> ApplyForceCommands = new(32);
+    Queue<ApplyForceCommand> ApplyForceCommands = new(32);
     ///static Queue<CreateBodyCommand> CreateBodyCommands = new(16);
-    static Queue<DestroyBodyCommand> DestroyBodyCommands = new(16);
-    /// Remove, get instead
-    static Queue<CreateShapeCommand> CreateShapeCommands = new(16);
+    Queue<DestroyBodyCommand> DestroyBodyCommands = new(16);
 
     //public static void CreateBody(byte type,float mass,Vector2 pos, float rot,float linDamp,float angDamp)
     //    => CreateBodyCommands.Enqueue(new CreateBodyCommand(type,mass,pos,rot,linDamp,angDamp));
 
-    public static void DestroyBody(ulong handle)
+    public void DestroyBody(ulong handle)
         => DestroyBodyCommands.Enqueue(new DestroyBodyCommand(handle));
     ////public static void AddForce(ulong handle, Vector2 linear, float angular)
     ////    => ApplyForceCommands.Enqueue(new ApplyForceCommand(handle,linear,angular));
 
+    #region COMMANDS
 
     /* CALL FROM 1 SCRIPT ONLY WITH ONCREATE/ONDESTROY */
     [DllImport("rapier_unity")]
@@ -447,9 +443,9 @@ internal static class RapierWorld
     //    out float impulse
     //);
 
+    #endregion
 
-
-    public static void Create_world()
+    public void Create_world()
     {
         /// LARGER FOR SERVER ?
         TransformUpdates = new NativeArray<TransformUpdate>(100,Allocator.Persistent);
@@ -471,7 +467,7 @@ internal static class RapierWorld
         world_set_layer_filters(world, layerFilters);
     }
 
-    public static void Destory_world()
+    public void Destory_world()
     {
         TransformUpdates.Dispose();
         CollisionEvents.Dispose();
@@ -484,7 +480,7 @@ internal static class RapierWorld
         // read contacts, triggers, impulses
         // store as immutable data for gameplay
     }
-    public static unsafe void PhysicsStep(float dt)
+    public unsafe void PhysicsStep(float dt)
     {
         /// forces
         /// destroy
@@ -504,10 +500,10 @@ internal static class RapierWorld
         //    CreateBodyCommands.Dequeue().Execute(world);
         //}
         /// Remove
-        while (CreateShapeCommands.Count > 0)
-        {
-            CreateShapeCommands.Dequeue().Execute(world);
-        }
+        //while (CreateShapeCommands.Count > 0)
+        //{
+        //    CreateShapeCommands.Dequeue().Execute(world);
+        //}
 
 
         //if (TransformUpdates.Length != 0) Debug.Log("ooooo");
@@ -576,7 +572,7 @@ internal static class RapierWorld
         }
     }
 
-    public static unsafe void UpdateTransforms()
+    public unsafe void UpdateTransforms()
     {
         for (int i = 0; i < trans_lenght; i++)
         {

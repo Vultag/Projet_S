@@ -5,10 +5,12 @@ public class PlayerInitializer : MonoBehaviour
 {
 
 
-    [HideInInspector]
-    public PlayerInitialisationData initialisationData;
-    [HideInInspector]
-    public StatePayload statePayload;
+    //[HideInInspector]
+    //public PlayerInitialisationData initialisationData;
+    //[HideInInspector]
+    //public StatePayload statePayload;
+    //[HideInInspector]
+    //public PowerUp[] equipedPowerUpMap;
 
     private ServerManagerNet serverManagerNet;
 
@@ -24,7 +26,7 @@ public class PlayerInitializer : MonoBehaviour
     }
 
 
-    public void InitializePlayer(PlayerInitialisationData playerInitialisationData, StatePayload statePayload)
+    public void InitializePlayer(PlayerInitialisationData playerInitialisationData, PowerUp[] equipedPowerUpMap, StatePayload statePayload)
     {
         //Debug.Log("initialize " + playerInitialisationData.playerColor.ToString());
 
@@ -34,6 +36,7 @@ public class PlayerInitializer : MonoBehaviour
         newPlayer.team = playerInitialisationData.playerTeam;
         newPlayer.latestServerStatePayload = statePayload;
         newPlayer.latestInputsRecivedTick = statePayload.tick;
+        newPlayer.equipedPowerUpMap = equipedPowerUpMap;
         newPlayer.enabled = true;
 
         RapierWorld.collider_set_memberships(

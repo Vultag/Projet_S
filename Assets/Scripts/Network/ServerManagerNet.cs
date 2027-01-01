@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
+using TMPro;
 using Unity.Mathematics;
 using Unity.Netcode;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 
 public struct rigidbodyState : INetworkSerializable
@@ -42,6 +44,10 @@ public class ServerManagerNet : NetworkBehaviour
 
     [SerializeField]
     private ServerManager serverManager;
+
+    /// REMPLACE WITH GAMEMODEMANAGER INTERFACE
+    [SerializeField]
+    KOTHmanager kOTHmanager;
 
     static public uint tick;
 
@@ -124,7 +130,7 @@ public class ServerManagerNet : NetworkBehaviour
                 player.Tick((short)Mathf.Min((short)(ServerManagerNet.tick - player.latestInputsRecivedTick), 0));
             }
             GameSyncManager.gameManager.Tick(0);
-            RapierWorld.PhysicsStep(PlayerNet.gameFixedDeltaTime);
+            RapierWorldManager.RapierWorldInstance.PhysicsStep(PlayerNet.gameFixedDeltaTime);
 
             ServerManagerNet.tick++;
 
@@ -167,6 +173,7 @@ public class ServerManagerNet : NetworkBehaviour
 
         SendPlayerInitialisationDataClientRpc(
                 playersInitialisationData[playerIdx],
+                serverManager.serverGameData.menuEquipedPowerUpMaps[playerIdx],
                 new StatePayload
                 {
                     tick = ServerManagerNet.tick,
@@ -178,7 +185,7 @@ public class ServerManagerNet : NetworkBehaviour
     }
 
     [ClientRpc(Delivery = RpcDelivery.Reliable)]
-    public void SendPlayerInitialisationDataClientRpc(PlayerInitialisationData playerInitialisationData, StatePayload statePayload, ulong clientID, ClientRpcParams rpcParams)
+    public void SendPlayerInitialisationDataClientRpc(PlayerInitialisationData playerInitialisationData, PowerUp[] equipedPowerUps, StatePayload statePayload, ulong clientID, ClientRpcParams rpcParams)
     {
         PlayerInitializer playerInitialize = null;
 
@@ -189,10 +196,12 @@ public class ServerManagerNet : NetworkBehaviour
         }
 
 
-        playerInitialize.initialisationData = playerInitialisationData;
-        playerInitialize.statePayload = statePayload;
+        //playerInitialize.initialisationData = playerInitialisationData;
+        //playerInitialize.statePayload = statePayload;
 
-        playerInitialize.InitializePlayer(playerInitialisationData,statePayload);
+        playerInitialize.InitializePlayer(playerInitialisationData, equipedPowerUps, statePayload);
+
+        //playerInitialize.equi
 
     }
 
@@ -378,66 +387,7 @@ public class ServerManagerNet : NetworkBehaviour
 
 
     }
-    /*
-    private void SimulationJump(uint latestCommonInputTick)
-    {
 
-        var referenceSyncTick = syncedTick;
-
-        /// WORLD STATE AT LAST SYNC
-        {
-            GameSyncManager.GameSyncRestore();
-        }
-        /// syncing
-        {
-            //GameSyncManager.syncingPhase = true;
-
-            short RollbackTicksTillSync = (short)(referenceSyncTick - latestCommonInputTick);
-            short relativeRollbackTicksTillSync = 0;
-            while (referenceSyncTick <= latestCommonInputTick)
-            {
-                foreach (PlayerNet playerNet in GameSyncManager.Players)
-                {
-                    relativeRollbackTicksTillSync = (short)(RollbackTicksTillSync + (latestCommonInputTick - playerNet.latestInputsRecivedTick));
-                    playerNet.Tick(relativeRollbackTicksTillSync);
-                    ///Debug.Log(player.inputPayloadRBuffer.Read(relativeRollbackTicksTillSync).direction);
-                }
-                GameSyncManager.gameManager.Tick((short)(referenceSyncTick - tick));
-
-                RapierWorld.PhysicsStep(PlayerNet.gameFixedDeltaTime);
-                RollbackTicksTillSync++;
-                referenceSyncTick++;
-            }
-            //GameSyncManager.syncingPhase = false;
-        }
-
-        short rollbackTicksForProjection = (short)(referenceSyncTick - tick);
-        if (rollbackTicksForProjection > 0) Debug.Log("wxcwxcwxc " + rollbackTicksForProjection);
-
-        /// projection
-        {
-            GameSyncManager.DEBUGprojection = true;
-            while (rollbackTicksForProjection < 0)
-            {
-                foreach (PlayerNet playerNet in GameSyncManager.Players)
-                {
-                    short relativeRollbackTicksForProjection = (short)Mathf.Min((rollbackTicksForProjection + (tick - playerNet.latestInputsRecivedTick)), 0);
-                    playerNet.Tick(relativeRollbackTicksForProjection);
-                }
-                GameSyncManager.gameManager.Tick(rollbackTicksForProjection);
-
-                RapierWorld.PhysicsStep(PlayerNet.gameFixedDeltaTime);
-                rollbackTicksForProjection++;
-            }
-            foreach (PlayerNet playerNet in GameSyncManager.Players)
-            {
-                playerNet.tickDelay = 0;
-            }
-            GameSyncManager.DEBUGprojection = false;
-        }
-
-    }
-    */
     private void CompleteReconciliation()
     {
         { 
@@ -494,7 +444,7 @@ public class ServerManagerNet : NetworkBehaviour
                 }
                 GameSyncManager.gameManager.Tick((short)(syncedTick - tick));
 
-                RapierWorld.PhysicsStep(PlayerNet.gameFixedDeltaTime);
+                RapierWorldManager.RapierWorldInstance.PhysicsStep(PlayerNet.gameFixedDeltaTime);
             }
             GameSyncManager.syncingPhase = false;
         }
@@ -535,7 +485,7 @@ public class ServerManagerNet : NetworkBehaviour
                 }
                 GameSyncManager.gameManager.Tick(rollbackTicksForProjection);
 
-                RapierWorld.PhysicsStep(PlayerNet.gameFixedDeltaTime);
+                RapierWorldManager.RapierWorldInstance.PhysicsStep(PlayerNet.gameFixedDeltaTime);
             }
             ////foreach (PlayerNet playerNet in GameSyncManager.Players)
             ////{
@@ -551,4 +501,35 @@ public class ServerManagerNet : NetworkBehaviour
         pendingServerData = false;
 
     }
+
+
+
+    [ClientRpc(Delivery = RpcDelivery.Reliable)]
+    public void GameCompletionClientRpc(bool leftOrRightTeamWin)
+    {
+        GameSyncManager.PAUSED = true;
+        var teamWin = leftOrRightTeamWin ? "RIGHT TEAM WINS" : "LEFT TEAM WINS";
+        kOTHmanager.winScreen.gameObject.SetActive(true);
+        kOTHmanager.winScreen.transform.GetChild(0).GetComponent<TextMeshProUGUI>().color = leftOrRightTeamWin ? Color.red : Color.blue;
+        kOTHmanager.winScreen.transform.GetChild(0).GetComponent<TextMeshProUGUI>().text = teamWin;
+    }
+
+    //[Rpc(SendTo.Server, Delivery = RpcDelivery.Reliable, InvokePermission = RpcInvokePermission.Everyone)]
+    //public void PlayerQuitRpc(ulong cliendId)
+    //{
+    //    Debug.LogError("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
+    //    PlayerNet playerToRemove = null;
+    //    foreach (var playerNet in GameSyncManager.Players)
+    //    {
+    //        if(playerNet.OwnerClientId == cliendId)
+    //        {
+    //            playerToRemove = playerNet;
+    //            break;
+    //        }
+    //    }
+    //    GameSyncManager.Players.Remove(playerToRemove);
+    //    Debug.Log(GameSyncManager.Players.Count);
+    //}
+
+
 }

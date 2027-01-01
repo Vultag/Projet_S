@@ -68,8 +68,8 @@ public class Grenade : MonoBehaviour,IPoolable
                explosionRadius,
                (uint)CollisionLayer.Player,
                (uint)((CollisionLayer.TeamA | CollisionLayer.TeamB | CollisionLayer.TeamC | CollisionLayer.TeamD) & ~selfTeam),
-               RapierWorld.handleQueryCollector,
-                (UIntPtr)RapierWorld.handleQueryCollector.Length
+               RapierWorldManager.RapierWorldInstance.handleQueryCollector,
+                (UIntPtr)RapierWorldManager.RapierWorldInstance.handleQueryCollector.Length
                );
 
             //if (GameSyncManager.syncingPhase) Debug.Log("expl");
@@ -79,7 +79,7 @@ public class Grenade : MonoBehaviour,IPoolable
 
                 //if(GameSyncManager.syncingPhase )Debug.Log("hit");
 
-                var hitHandle = RapierWorld.handleQueryCollector[i];
+                var hitHandle = RapierWorldManager.RapierWorldInstance.handleQueryCollector[i];
                 if (GameSyncManager.damageableDatabase.TryGet(hitHandle, out IDamageable damageable))
                 {
                     var hitState = RapierWorld.body_get_state(RapierWorld.world, hitHandle);

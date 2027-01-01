@@ -8,6 +8,8 @@ public static class GameSyncManager
 
     public static bool IsServer = false;
 
+    public static bool PAUSED = false;
+
     public static GameManager gameManager;
 
     [HideInInspector]
@@ -34,11 +36,15 @@ public static class GameSyncManager
         Players = new List<PlayerNet>();
     }
 
-    //public GameSyncManager()
-    //{
-    //    Instance = this;
-    //    RapierToUnityDatabase = new(512);
-    //}
+    public static void ClearGameData()
+    {
+        rapierToUnityDatabase = new RapierToUnityDatabase(512);
+        damageableDatabase = new IDamageableDatabase(32);
+        Players = new List<PlayerNet>();
+        poolManager = null;
+        gameManager = null;
+        CyclingRigidbodyStateIdx = 0;
+    }
 
     public static void GameSyncSave()
     {

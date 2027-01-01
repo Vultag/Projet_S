@@ -14,11 +14,14 @@ public class ConfigureLobbyNet : NetworkBehaviour
 
     public IGameLobby gamelobby;
 
+    ServerGameData serverGameData;
 
     void Start()
     {
+        GameSyncManager.PAUSED = false;
+        ServerManagerNet.tick = 0;
         NetworkManager.Singleton.OnClientConnectedCallback += OnClientConnected;
-
+        if(NetworkManager.Singleton.IsListening)NetworkManager.Singleton.Shutdown();
     }
 
     public override void OnDestroy()
@@ -93,6 +96,8 @@ public class ConfigureLobbyNet : NetworkBehaviour
         bool result = NetworkManager.Singleton.StartServer();
 
 
+        serverGameData = Instantiate(Resources.Load<GameObject>("ScenePrefab/ServerGameData")).GetComponent<ServerGameData>();
+
 
     }
     public void JoinServer()
@@ -153,6 +158,20 @@ public class ConfigureLobbyNet : NetworkBehaviour
     public void PlayerChangeReadynessClientRpc(ulong clientId, bool readyOrNot)
     {
         gamelobby.PlayerChangeReadyness(clientId, readyOrNot);
+    }
+
+    [Rpc(SendTo.Server, Delivery = RpcDelivery.Reliable, InvokePermission = RpcInvokePermission.Everyone)]
+    public void ConfirmPlayerLoadoutRpc(ulong clientId, PowerUp[] menuEquipedPowerUpMap)
+    {
+        int playerIdx = 0;
+        for (int i = 0; i < gamelobby.playersInLobby.Length; i++)
+        {
+            if (gamelobby.playersInLobby[i].playerId == clientId)
+            {
+                playerIdx = i; break;
+            }
+        }
+        serverGameData.menuEquipedPowerUpMaps[playerIdx] = menuEquipedPowerUpMap;
     }
 
 }

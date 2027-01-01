@@ -14,7 +14,7 @@ public class ConfigureLobby : MonoBehaviour
         {
             readyPlayersNum += (byte)(configureLobbyNet.gamelobby.playersInLobby[i].playerReady ? 1 : 0);
         }
-        if (readyPlayersNum > 0 && readyPlayersNum == configureLobbyNet.gamelobby.playerNumInLobby && started == false) 
+        if (readyPlayersNum > 0 && readyPlayersNum == configureLobbyNet.gamelobby.playerNumInLobby && started == false)
         {
             Debug.Log("game start");
             configureLobbyNet.LoadGame(GameType.KOTH);

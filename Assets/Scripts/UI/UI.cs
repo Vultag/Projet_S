@@ -143,18 +143,20 @@ public class UI : MonoBehaviour
     private void OnEnable()
     {
         PlayerInputs.FindActionMap("Player").Enable();
-        finger1Press.started += ctx => ProcessPressStarted(1, ctx);
-        finger1Press.canceled += ctx => ProcessPressReleased(1, ctx);
-        finger2Press.started += ctx => ProcessPressStarted(2, ctx);
-        finger2Press.canceled += ctx => ProcessPressReleased(2, ctx);
+        finger1Press.started += Finger1Started;
+        finger1Press.canceled += Finger1Canceled;
+
+        finger2Press.started += Finger2Started;
+        finger2Press.canceled += Finger2Canceled;
     }
 
     private void OnDisable()
     {
-        finger1Press.started -= ctx => ProcessPressStarted(1, ctx);
-        finger1Press.canceled -= ctx => ProcessPressReleased(1, ctx);
-        finger2Press.started -= ctx => ProcessPressStarted(2, ctx);
-        finger2Press.canceled -= ctx => ProcessPressReleased(2, ctx);
+        finger1Press.started -= Finger1Started;
+        finger1Press.canceled -= Finger1Canceled;
+
+        finger2Press.started -= Finger2Started;
+        finger2Press.canceled -= Finger2Canceled;
 
         //if (shot)
         //{
@@ -334,7 +336,29 @@ public class UI : MonoBehaviour
 
 
     }
-    public void ProcessPressStarted(byte fingerIdx, InputAction.CallbackContext ctx)
+
+
+    private void Finger1Started(InputAction.CallbackContext ctx)
+    {
+        ProcessPressStarted(1);
+    }
+
+    private void Finger1Canceled(InputAction.CallbackContext ctx)
+    {
+        ProcessPressReleased(1);
+    }
+
+    private void Finger2Started(InputAction.CallbackContext ctx)
+    {
+        ProcessPressStarted(2);
+    }
+
+    private void Finger2Canceled(InputAction.CallbackContext ctx)
+    {
+        ProcessPressReleased(2);
+    }
+
+    public void ProcessPressStarted(byte fingerIdx)
     {
         if (activeFinger != 0)
             return;
@@ -376,7 +400,7 @@ public class UI : MonoBehaviour
         ////    }
         ////}
     }
-    public void ProcessPressReleased(byte fingerIdx, InputAction.CallbackContext ctx)
+    public void ProcessPressReleased(byte fingerIdx)
     {
 
         if (activeFinger != fingerIdx)
@@ -495,17 +519,19 @@ public class UI : MonoBehaviour
         deadUI.SetActive(!deadOrAlive);
         if (deadOrAlive)
         {
-            finger1Press.started += ctx => ProcessPressStarted(1, ctx);
-            finger1Press.canceled += ctx => ProcessPressReleased(1, ctx);
-            finger2Press.started += ctx => ProcessPressStarted(2, ctx);
-            finger2Press.canceled += ctx => ProcessPressReleased(2, ctx);
+        finger1Press.started += Finger1Started;
+        finger1Press.canceled += Finger1Canceled;
+
+        finger2Press.started += Finger2Started;
+        finger2Press.canceled += Finger2Canceled;
         }
         else
         {
-            finger1Press.started -= ctx => ProcessPressStarted(1, ctx);
-            finger1Press.canceled -= ctx => ProcessPressReleased(1, ctx);
-            finger2Press.started -= ctx => ProcessPressStarted(2, ctx);
-            finger2Press.canceled -= ctx => ProcessPressReleased(2, ctx);
+            finger1Press.started -= Finger1Started;
+            finger1Press.canceled -= Finger1Canceled;
+
+            finger2Press.started -= Finger2Started;
+            finger2Press.canceled -= Finger2Canceled;
         }
     }
 

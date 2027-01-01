@@ -1,5 +1,7 @@
 using TMPro;
+using Unity.Netcode;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 public class KOTHmanager : MonoBehaviour, ISyncronizable
@@ -9,6 +11,12 @@ public class KOTHmanager : MonoBehaviour, ISyncronizable
     /// Use a bit funnel to track ui updates in Update() instead of redondant changes in Tick()
     /// </summary>
 
+    [SerializeField]
+    ServerManager serverManager;
+    [SerializeField]
+    ServerManagerNet serverManagerNet;
+
+    public GameObject winScreen;
 
 
 
@@ -28,9 +36,9 @@ public class KOTHmanager : MonoBehaviour, ISyncronizable
     [SerializeField]
     TextMeshProUGUI overtime_timer_txt;
 
-    const float progressRate = (0.2f/60f) * 20;
-    const float OVERTIMEtime = 10*60f;
-    const float pointCaptureTime = 3 * 60f;
+    const float progressRate = (0.2f/60f)       * 300;
+    const float OVERTIMEtime = 10*60f         * 0.01f;
+    const float pointCaptureTime = 3 * 60f       * 0.01f;
 
     float teamA_progress;
     float overtime_timer;
@@ -170,7 +178,10 @@ public class KOTHmanager : MonoBehaviour, ISyncronizable
                 overtime_timer -= teamRightContestants == 0 ? 1 : 0;
                 if(overtime_timer <= 0)
                 {
-                    Debug.Log("LEFT TEAM WINS");
+                    if (serverManager != null)
+                    {
+                        serverManager.CompleteGame(true);
+                    }
                 }
                 break;
 
@@ -191,7 +202,10 @@ public class KOTHmanager : MonoBehaviour, ISyncronizable
                 overtime_timer -= teamLeftContestants == 0 ? 1 : 0;
                 if (overtime_timer <= 0)
                 {
-                    Debug.Log("RIGHT TEAM WINS");
+                    if (serverManager != null)
+                    {
+                        serverManager.CompleteGame(false);
+                    }
                 }
                 break;
             case 5:
@@ -344,5 +358,11 @@ public class KOTHmanager : MonoBehaviour, ISyncronizable
         ROLLBACK_teamRightContestants = teamRightContestants;
     }
 
+    public void ReturnToMenu()
+    {
+        GameSyncManager.ClearGameData();
+        RapierWorldManager.DestroyWorld();
+        SceneManager.LoadScene("MainMenu", LoadSceneMode.Single);
+    }
 
 }
